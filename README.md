@@ -1,5 +1,5 @@
 <p align="center">
-  <img src=".github/stripes-banner.png" alt="Claudes Plan" width="100%">
+  <img src=".github/stripes-banner-v2.png" alt="Claudes Plan" width="100%">
 </p>
 
 <p align="center">
