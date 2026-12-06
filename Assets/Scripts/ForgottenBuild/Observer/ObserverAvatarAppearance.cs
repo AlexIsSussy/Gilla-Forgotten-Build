@@ -12,11 +12,11 @@ public sealed class ObserverAvatarAppearance : MonoBehaviour
     [Header("Appearance")]
     [SerializeField] private float armLengthMultiplier = 2.25f;
     [SerializeField] private Color bodyColor = Color.black;
-    [SerializeField] private bool copyFirstAvailablePlayerAvatar = true;
     [SerializeField] private Transform targetOverride;
 
     private GameObject visual;
     private bool built;
+    private readonly List<Material> ownedMaterials = new List<Material>();
 
     private void Start()
     {
@@ -49,8 +49,7 @@ public sealed class ObserverAvatarAppearance : MonoBehaviour
         visual.name = "Observer_Black_Gilla_Avatar";
         visual.transform.localPosition = Vector3.zero;
         visual.transform.localRotation = Quaternion.identity;
-        visual.transform.localScale = source.ape.transform.lossyScale == Vector3.zero
-            ? Vector3.one : Vector3.one;
+        visual.transform.localScale = Vector3.one;
 
         // This is a visual-only copy. Strip scripts and physics so it cannot
         // control a player, run networking, collide with players, or use voice.
@@ -88,23 +87,29 @@ public sealed class ObserverAvatarAppearance : MonoBehaviour
 
     private void ApplyBlackMaterial()
     {
-        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-        if (shader == null) shader = Shader.Find("Standard");
-        if (shader == null) return;
-
-        Material black = new Material(shader);
-        black.name = "Observer_Matte_Black";
-        if (black.HasProperty("_BaseColor")) black.SetColor("_BaseColor", bodyColor);
-        if (black.HasProperty("_Color")) black.SetColor("_Color", bodyColor);
-        if (black.HasProperty("_Metallic")) black.SetFloat("_Metallic", 0f);
-        if (black.HasProperty("_Smoothness")) black.SetFloat("_Smoothness", 0.05f);
-        if (black.HasProperty("_Glossiness")) black.SetFloat("_Glossiness", 0.05f);
+        Shader fallback = Shader.Find("Universal Render Pipeline/Lit");
+        if (fallback == null) fallback = Shader.Find("Standard");
 
         foreach (Renderer renderer in visual.GetComponentsInChildren<Renderer>(true))
         {
-            Material[] materials = renderer.sharedMaterials;
-            for (int i = 0; i < materials.Length; i++) materials[i] = black;
-            renderer.sharedMaterials = materials;
+            Material[] materials = renderer.materials;
+            for (int i = 0; i < materials.Length; i++)
+            {
+                Material material = materials[i];
+                if (material == null && fallback != null)
+                    material = new Material(fallback);
+                if (material == null) continue;
+
+                if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", bodyColor);
+                if (material.HasProperty("_Color")) material.SetColor("_Color", bodyColor);
+                if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", 0f);
+                if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.02f);
+                if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0.02f);
+                material.name = "Observer_Matte_Black";
+                materials[i] = material;
+                ownedMaterials.Add(material);
+            }
+            renderer.materials = materials;
         }
     }
 
@@ -113,10 +118,12 @@ public sealed class ObserverAvatarAppearance : MonoBehaviour
         ApeAvatarDriver rig = visual.GetComponentInChildren<ApeAvatarDriver>(true);
         if (rig == null) return;
 
-        StretchBone(rig.upperArmL, rig.forearmL, armLengthMultiplier);
-        StretchBone(rig.forearmL, rig.handL, armLengthMultiplier);
-        StretchBone(rig.upperArmR, rig.forearmR, armLengthMultiplier);
-        StretchBone(rig.forearmR, rig.handR, armLengthMultiplier);
+        // Parent scaling also scales child segments, so split the total stretch evenly.
+        float segmentMultiplier = Mathf.Sqrt(armLengthMultiplier);
+        StretchBone(rig.upperArmL, rig.forearmL, segmentMultiplier);
+        StretchBone(rig.forearmL, rig.handL, segmentMultiplier);
+        StretchBone(rig.upperArmR, rig.forearmR, segmentMultiplier);
+        StretchBone(rig.forearmR, rig.handR, segmentMultiplier);
     }
 
     private static void StretchBone(Transform bone, Transform child, float multiplier)
@@ -136,5 +143,8 @@ public sealed class ObserverAvatarAppearance : MonoBehaviour
     private void OnDestroy()
     {
         if (visual != null) Destroy(visual);
+        for (int i = 0; i < ownedMaterials.Count; i++)
+            if (ownedMaterials[i] != null) Destroy(ownedMaterials[i]);
+        ownedMaterials.Clear();
     }
 }
