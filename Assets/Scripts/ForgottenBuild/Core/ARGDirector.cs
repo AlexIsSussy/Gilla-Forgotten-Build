@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -14,6 +15,7 @@ namespace ForgottenBuild
 
         private const string ChapterKey = "ForgottenBuild.Chapter";
         public int CurrentChapter { get; private set; }
+        public event Action<int> ChapterChanged;
 
         private void Awake()
         {
@@ -40,6 +42,7 @@ namespace ForgottenBuild
             PlayerPrefs.SetInt(ChapterKey, CurrentChapter);
             PlayerPrefs.Save();
             onChapterChanged.Invoke(CurrentChapter);
+            ChapterChanged?.Invoke(CurrentChapter);
             onMessage.Invoke(GetChapterMessage(CurrentChapter));
         }
 
