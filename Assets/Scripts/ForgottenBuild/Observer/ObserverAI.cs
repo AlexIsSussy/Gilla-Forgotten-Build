@@ -119,6 +119,7 @@ namespace ForgottenBuild
                 transform.position = desired;
 
             SetVisible(true);
+            if (agent != null && agent.enabled && !agent.isOnNavMesh) agent.enabled = false;
             state = ObserverState.Stalking;
             stateTimer = Random.Range(Mathf.Max(1f, minimumVisibleTime), Mathf.Max(minimumVisibleTime + 1f, maximumVisibleTime));
             repathTimer = 0f;
