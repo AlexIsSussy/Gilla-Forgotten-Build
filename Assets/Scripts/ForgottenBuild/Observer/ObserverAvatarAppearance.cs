@@ -63,6 +63,11 @@ public sealed class ObserverAvatarAppearance : MonoBehaviour
         ApplyBlackMaterial();
         StretchArms();
         built = true;
+
+        // ObserverAI ran Awake before this runtime clone existed, so explicitly
+        // apply its initial hidden state. Later appear/disappear calls manage it.
+        ForgottenBuild.ObserverAI ai = GetComponent<ForgottenBuild.ObserverAI>();
+        if (ai != null) ai.RefreshAppearanceVisibility(false);
     }
 
     private NetworkApe FindNearestPlayer()
