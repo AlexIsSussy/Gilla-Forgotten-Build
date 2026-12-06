@@ -25,63 +25,89 @@ namespace ForgottenBuild
         [Header("Optional feedback")]
         [SerializeField] private UnityEvent<int> onChapterRequirementCompleted;
 
+        private ARGDirector boundDirector;
         private bool evaluating;
 
         private void OnEnable()
         {
-            if (director == null) director = ARGDirector.Instance;
             EvidenceCollectible.EvidenceCollected += HandleEvidenceCollected;
-            if (director != null) director.ChapterChanged += HandleChapterChanged;
+            BindDirector();
         }
 
         private void Start()
         {
+            // Retry after Awake on all scene objects has run. This avoids missing the
+            // director when this component's OnEnable executes first.
+            BindDirector();
             EvaluateProgress();
         }
 
         private void OnDisable()
         {
             EvidenceCollectible.EvidenceCollected -= HandleEvidenceCollected;
-            if (director != null) director.ChapterChanged -= HandleChapterChanged;
+            BindDirector(null);
+        }
+
+        private void BindDirector(ARGDirector preferred = null)
+        {
+            ARGDirector resolved = preferred != null
+                ? preferred
+                : (director != null ? director : ARGDirector.Instance);
+
+            if (boundDirector == resolved) return;
+
+            if (boundDirector != null)
+                boundDirector.ChapterChanged -= HandleChapterChanged;
+
+            boundDirector = resolved;
+            director = resolved;
+
+            if (boundDirector != null)
+                boundDirector.ChapterChanged += HandleChapterChanged;
         }
 
         private void HandleEvidenceCollected(string evidenceId) { EvaluateProgress(); }
         private void HandleChapterChanged(int chapter) { EvaluateProgress(); }
 
-        public void RefreshProgress() { EvaluateProgress(); }
+        public void RefreshProgress() { BindDirector(); EvaluateProgress(); }
 
         private void EvaluateProgress()
         {
             if (evaluating || director == null || requirements == null) return;
             evaluating = true;
 
-            bool changed;
-            do
+            try
             {
-                changed = false;
-                int current = director.CurrentChapter;
-
-                foreach (ChapterRequirement requirement in requirements)
+                bool changed;
+                do
                 {
-                    if (requirement == null || requirement.chapterToUnlock < 1 || requirement.chapterToUnlock > 5)
-                        continue;
-                    if (unlockSequentially && requirement.chapterToUnlock != current + 1)
-                        continue;
-                    if (!unlockSequentially && requirement.chapterToUnlock <= current)
-                        continue;
-                    if (!HasAllEvidence(requirement.requiredEvidenceIds))
-                        continue;
+                    changed = false;
+                    int current = director.CurrentChapter;
 
-                    int unlockedChapter = requirement.chapterToUnlock;
-                    director.SetChapter(unlockedChapter);
-                    onChapterRequirementCompleted?.Invoke(unlockedChapter);
-                    changed = true;
-                    break;
+                    foreach (ChapterRequirement requirement in requirements)
+                    {
+                        if (requirement == null || requirement.chapterToUnlock < 1 || requirement.chapterToUnlock > 5)
+                            continue;
+                        if (unlockSequentially && requirement.chapterToUnlock != current + 1)
+                            continue;
+                        if (!unlockSequentially && requirement.chapterToUnlock <= current)
+                            continue;
+                        if (!HasAllEvidence(requirement.requiredEvidenceIds))
+                            continue;
+
+                        int unlockedChapter = requirement.chapterToUnlock;
+                        director.SetChapter(unlockedChapter);
+                        onChapterRequirementCompleted?.Invoke(unlockedChapter);
+                        changed = true;
+                        break;
+                    }
                 }
+                while (changed && director.CurrentChapter < 5);
             }
-            while (changed && director.CurrentChapter < 5);
-
-            evaluating = false;
+            finally
+            {
+                evaluating = false;
+            }
         }
 
         private static bool HasAllEvidence(string[] ids)
