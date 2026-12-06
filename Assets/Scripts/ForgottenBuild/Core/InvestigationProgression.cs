@@ -27,15 +27,19 @@ namespace ForgottenBuild
 
         private bool evaluating;
 
-        private void Start()
+        private void OnEnable()
         {
             if (director == null) director = ARGDirector.Instance;
             EvidenceCollectible.EvidenceCollected += HandleEvidenceCollected;
             if (director != null) director.ChapterChanged += HandleChapterChanged;
+        }
+
+        private void Start()
+        {
             EvaluateProgress();
         }
 
-        private void OnDestroy()
+        private void OnDisable()
         {
             EvidenceCollectible.EvidenceCollected -= HandleEvidenceCollected;
             if (director != null) director.ChapterChanged -= HandleChapterChanged;
