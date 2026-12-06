@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -12,6 +13,7 @@ namespace ForgottenBuild
 
         private bool collected;
         private const string KeyPrefix = "ForgottenBuild.Evidence.";
+        public static event Action<string> EvidenceCollected;
 
         private void Awake()
         {
@@ -26,6 +28,7 @@ namespace ForgottenBuild
             collected = true;
             PlayerPrefs.SetInt(KeyPrefix + evidenceId, 1);
             PlayerPrefs.Save();
+            EvidenceCollected?.Invoke(evidenceId);
             onCollected?.Invoke();
             gameObject.SetActive(false);
         }
