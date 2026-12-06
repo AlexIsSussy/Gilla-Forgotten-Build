@@ -113,14 +113,10 @@ namespace ForgottenBuild
             Vector3 desired = target.position + away * keepDistance;
             desired.y = transform.position.y;
 
-            if (agent != null && agent.enabled && agent.isOnNavMesh)
-            {
-                if (NavMesh.SamplePosition(desired, out NavMeshHit hit, 5f, NavMesh.AllAreas))
-                    transform.position = hit.position;
-                else
-                    transform.position = desired;
-            }
-            else transform.position = desired;
+            if (agent != null && NavMesh.SamplePosition(desired, out NavMeshHit hit, 5f, NavMesh.AllAreas))
+                transform.position = hit.position;
+            else
+                transform.position = desired;
 
             SetVisible(true);
             state = ObserverState.Stalking;
