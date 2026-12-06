@@ -28,8 +28,9 @@ This folder contains original, optional ARG systems. They are deliberately isola
 
 ## Multiplayer behaviour and limits
 - The evidence relay uses the project's existing Photon Fusion `NetworkApe` player object and an all-peers RPC. It does not create a second NetworkRunner or alter the existing room-joining flow.
-- Evidence discoveries are copied into each connected peer's local PlayerPrefs. The configured evidence ID list is used to replay saved discoveries after joining/reconnecting.
-- Chapter unlocking is still evaluated locally on each peer from the received evidence IDs. There is not yet a server/master-authoritative shared chapter property, synchronized Observer AI, synchronized corruption director, or synchronized endings.
+- Evidence discoveries are copied into each connected peer's local PlayerPrefs. The configured evidence ID allowlist is used for validation and periodically re-broadcast so late joiners can catch up; newly collected evidence is sent immediately.
+- Chapter unlocking is still evaluated locally on each peer from the received evidence IDs. This is cooperative event replication, not an authoritative anti-cheat system: a peer can report an allowlisted evidence ID.
+- There is not yet a server/master-authoritative shared chapter property, synchronized Observer AI, synchronized corruption director, or synchronized endings.
 - The relay must be added to a loaded scene and configured in the Unity Inspector; source code alone does not activate it.
 - Photon Fusion app IDs in `Assets/Resources/PhotonAppSettings.asset` are blank in this repository. Multiplayer runtime testing requires valid project credentials.
 - Terminal commands are fictional in-game story commands; they do not execute operating-system commands.
