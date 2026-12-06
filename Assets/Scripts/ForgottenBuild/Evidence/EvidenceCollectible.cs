@@ -18,7 +18,7 @@ namespace ForgottenBuild
         private void Awake()
         {
             GetComponent<Collider>().isTrigger = true;
-            collected = PlayerPrefs.GetInt(KeyPrefix + evidenceId, 0) == 1;
+            collected = IsCollected(evidenceId);
             if (collected) gameObject.SetActive(false);
         }
 
@@ -26,16 +26,32 @@ namespace ForgottenBuild
         {
             if (collected || !other.CompareTag("Player")) return;
             collected = true;
-            PlayerPrefs.SetInt(KeyPrefix + evidenceId, 1);
-            PlayerPrefs.Save();
-            EvidenceCollected?.Invoke(evidenceId);
+            RegisterNetworkCollected(evidenceId);
             onCollected?.Invoke();
             gameObject.SetActive(false);
         }
 
+        /// <summary>
+        /// Records evidence received from another peer. Existing IDs are ignored, so duplicate
+        /// network messages do not fire collection events more than once on this client.
+        /// </summary>
+        public static void RegisterNetworkCollected(string id)
+        {
+            if (string.IsNullOrWhiteSpace(id)) return;
+            id = id.Trim();
+
+            string key = KeyPrefix + id;
+            if (PlayerPrefs.GetInt(key, 0) == 1) return;
+
+            PlayerPrefs.SetInt(key, 1);
+            PlayerPrefs.Save();
+            EvidenceCollected?.Invoke(id);
+        }
+
         public static bool IsCollected(string id)
         {
-            return PlayerPrefs.GetInt(KeyPrefix + id, 0) == 1;
+            if (string.IsNullOrWhiteSpace(id)) return false;
+            return PlayerPrefs.GetInt(KeyPrefix + id.Trim(), 0) == 1;
         }
     }
 }
