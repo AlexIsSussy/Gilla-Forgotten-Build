@@ -57,7 +57,11 @@ namespace ForgottenBuild
 
         private void Start()
         {
-            if (!beginOnStart) enabled = false;
+            if (!beginOnStart)
+            {
+                state = ObserverState.Hidden;
+                stateTimer = float.MaxValue;
+            }
         }
 
         private void Update()
@@ -92,6 +96,7 @@ namespace ForgottenBuild
         public void BeginEncounter()
         {
             if (target == null || !IsChapterUnlocked()) return;
+            enabled = true;
             Appear();
         }
 
