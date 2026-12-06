@@ -93,6 +93,9 @@ namespace ForgottenBuild
 
         public void SetTarget(Transform newTarget) { target = newTarget; }
 
+        // Lets a runtime-created visual join the same visibility lifecycle.
+        public void RefreshAppearanceVisibility(bool visible) { SetVisible(visible); }
+
         public void BeginEncounter()
         {
             if (target == null || !IsChapterUnlocked()) return;
