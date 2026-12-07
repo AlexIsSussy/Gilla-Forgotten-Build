@@ -23,7 +23,7 @@ namespace ForgottenBuild
         public override void Spawned()
         {
             observerAI = GetComponent<ObserverAI>();
-            cachedRenderers = GetComponentsInChildren<Renderer>(true);
+            RefreshRendererCache();
 
             // Only the state-authority client may run the stalking simulation.
             // Every other client follows the replicated transform and visibility.
@@ -59,10 +59,16 @@ namespace ForgottenBuild
                 ApplyReplicatedState();
         }
 
+        /// <summary>Call after a runtime avatar visual is added beneath this object.</summary>
+        public void RefreshRendererCache()
+        {
+            cachedRenderers = GetComponentsInChildren<Renderer>(true);
+        }
+
         private bool HasVisibleRenderer()
         {
             if (cachedRenderers == null)
-                cachedRenderers = GetComponentsInChildren<Renderer>(true);
+                RefreshRendererCache();
 
             for (int i = 0; i < cachedRenderers.Length; i++)
             {
@@ -82,7 +88,7 @@ namespace ForgottenBuild
         private void ApplyVisibility(bool visible)
         {
             if (cachedRenderers == null)
-                cachedRenderers = GetComponentsInChildren<Renderer>(true);
+                RefreshRendererCache();
 
             for (int i = 0; i < cachedRenderers.Length; i++)
             {
