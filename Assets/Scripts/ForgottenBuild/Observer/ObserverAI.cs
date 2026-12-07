@@ -93,6 +93,9 @@ namespace ForgottenBuild
 
         public void SetTarget(Transform newTarget) { target = newTarget; }
 
+        // Lets a runtime-created visual join the same visibility lifecycle.
+        public void RefreshAppearanceVisibility(bool visible) { SetVisible(visible); }
+
         public void BeginEncounter()
         {
             if (target == null || !IsChapterUnlocked()) return;
@@ -115,7 +118,10 @@ namespace ForgottenBuild
             away.y = 0f;
             if (away.sqrMagnitude < 0.01f) away = -target.forward;
             away.Normalize();
-            Vector3 desired = target.position + away * keepDistance;
+            // Start outside the watch radius so the stalking phase is actually observable.
+            // Once moving, the Observer closes in toward keepDistance before watching.
+            float spawnDistance = Mathf.Max(keepDistance, watchDistance + 5f);
+            Vector3 desired = target.position + away * spawnDistance;
             desired.y = transform.position.y;
 
             if (agent != null && NavMesh.SamplePosition(desired, out NavMeshHit hit, 5f, NavMesh.AllAreas))
