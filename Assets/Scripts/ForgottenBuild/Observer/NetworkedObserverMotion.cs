@@ -54,10 +54,9 @@ namespace ForgottenBuild
 
         public override void Render()
         {
+            // Leave the authority's local presentation under ObserverAI control.
             if (!Object.HasStateAuthority)
                 ApplyReplicatedState();
-            else
-                ApplyVisibility(ReplicatedVisible);
         }
 
         private bool HasVisibleRenderer()
