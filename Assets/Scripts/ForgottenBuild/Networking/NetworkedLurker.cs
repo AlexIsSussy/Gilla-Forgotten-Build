@@ -142,6 +142,7 @@ namespace ForgottenBuild
             visualInstance.transform.localPosition = Vector3.zero;
             visualInstance.transform.localRotation = Quaternion.identity;
             visualInstance.transform.localScale = Vector3.one;
+            ApplyBlackAppearance(visualInstance);
 
             // Keep the copied game's mesh/Animator, but disable avatar/network behaviours on
             // this visual-only clone so it cannot become a second player or take player input.
@@ -152,6 +153,25 @@ namespace ForgottenBuild
 
             StretchArm(visualInstance.transform, "upperarm_L", "lowerarm_L", "Gilla_ArmL");
             StretchArm(visualInstance.transform, "upperarm_R", "lowerarm_R", "Gilla_ArmR");
+        }
+
+        private static void ApplyBlackAppearance(GameObject visual)
+        {
+            // Use per-renderer property blocks so the live Gilla materials/assets are never edited.
+            Renderer[] renderers = visual.GetComponentsInChildren<Renderer>(true);
+            MaterialPropertyBlock block = new MaterialPropertyBlock();
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer renderer = renderers[i];
+                if (renderer == null)
+                    continue;
+
+                renderer.GetPropertyBlock(block);
+                block.SetColor("_Color", Color.black);
+                block.SetColor("_BaseColor", Color.black);
+                block.SetColor("_EmissionColor", Color.black);
+                renderer.SetPropertyBlock(block);
+            }
         }
 
         private void StretchArm(Transform root, string upperName, string lowerName, string meshName)
