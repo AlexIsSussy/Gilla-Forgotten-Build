@@ -66,6 +66,9 @@ public sealed class ObserverAvatarAppearance : MonoBehaviour
 
         // ObserverAI ran Awake before this runtime clone existed, so explicitly
         // apply its initial hidden state. Later appear/disappear calls manage it.
+        ForgottenBuild.NetworkedObserverMotion networkMotion = GetComponent<ForgottenBuild.NetworkedObserverMotion>();
+        if (networkMotion != null) networkMotion.RefreshRendererCache();
+
         ForgottenBuild.ObserverAI ai = GetComponent<ForgottenBuild.ObserverAI>();
         if (ai != null) ai.RefreshAppearanceVisibility(false);
     }
