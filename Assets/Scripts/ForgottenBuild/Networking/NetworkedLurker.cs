@@ -1,5 +1,6 @@
 using Fusion;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace ForgottenBuild
 {
@@ -38,6 +39,7 @@ namespace ForgottenBuild
         private int renderedStingerSequence;
         private GameObject visualInstance;
         private Transform currentTarget;
+        private readonly NavMeshPath lobbyPath = new NavMeshPath();
 
         public override void Spawned()
         {
@@ -117,10 +119,23 @@ namespace ForgottenBuild
             away.Normalize();
 
             Vector3 destination = currentTarget.position - Vector3.up * 1.45f + away * preferredDistance;
-            destination.y = transform.position.y;
 
-            // Move only the NPC root. NetworkTransform handles replication to every peer.
-            transform.position = Vector3.MoveTowards(transform.position, destination, moveSpeed * Runner.DeltaTime);
+            // The Lurker belongs to the same playable base/lobby as Gilla's existing
+            // monsters. Do not chase players into water or outside that area.
+            if (!GillaPlaces.AreaNamed("the base", out Bounds lobbyBounds) ||
+                !lobbyBounds.Contains(destination) ||
+                !NavMesh.CalculatePath(transform.position, destination, NavMesh.AllAreas, lobbyPath) ||
+                lobbyPath.status != NavMeshPathStatus.PathComplete ||
+                lobbyPath.corners == null || lobbyPath.corners.Length < 2)
+                return;
+
+            Vector3 nextCorner = lobbyPath.corners[1];
+            if (!lobbyBounds.Contains(nextCorner))
+                return;
+
+            // Move only along the walkable lobby NavMesh. NetworkTransform replicates it.
+            transform.position = Vector3.MoveTowards(
+                transform.position, nextCorner, moveSpeed * Runner.DeltaTime);
 
             Vector3 look = currentTarget.position - transform.position;
             look.y = 0f;
