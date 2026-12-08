@@ -65,7 +65,10 @@ public sealed class LurkerLobbyInstaller : MonoBehaviour
         foreach (MonoBehaviour behaviour in lurker.GetComponentsInChildren<MonoBehaviour>(true))
             behaviour.enabled = false;
         foreach (AudioSource audioSource in lurker.GetComponentsInChildren<AudioSource>(true))
+        {
             audioSource.Stop();
+            audioSource.enabled = false;
+        }
 
         MakeBlackAndStretchArms(lurker);
 
