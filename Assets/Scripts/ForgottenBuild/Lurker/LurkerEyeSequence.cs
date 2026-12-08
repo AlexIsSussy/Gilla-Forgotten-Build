@@ -139,6 +139,11 @@ public sealed class LurkerEyeSequence : MonoBehaviour
             source.Stop();
             source.mute = true;
         }
+
+        // Prevent repeat triggers and stop hidden monster colliders blocking the player.
+        Collider[] colliders = root.GetComponentsInChildren<Collider>(true);
+        for (int i = 0; i < colliders.Length; i++)
+            if (colliders[i] != null) colliders[i].enabled = false;
     }
 
     private void BlackoutLocalScene()
