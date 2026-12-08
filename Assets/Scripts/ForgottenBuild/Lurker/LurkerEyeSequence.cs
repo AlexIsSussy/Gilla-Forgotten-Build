@@ -108,6 +108,11 @@ public sealed class LurkerEyeSequence : MonoBehaviour
         {
             MonsterNet monster = monsters[i];
             if (monster == null || monster.gameObject == gameObject) continue;
+
+            // Stop the monster's local AI/audio presentation on this client.
+            // Keep its Fusion NetworkObject and NetworkBehaviour alive so this
+            // client never changes shared room state or affects other players.
+            if (monster.brain != null) monster.brain.enabled = false;
             HideHierarchy(monster.gameObject);
         }
 
