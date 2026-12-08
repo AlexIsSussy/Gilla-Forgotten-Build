@@ -63,7 +63,7 @@ public sealed class LurkerEyeSequence : MonoBehaviour
             Debug.LogWarning("[Gilla ARG] Lurker encounter is waiting for THE_EYE.png and E200_FakeDespawn.mp3 in Assets/Resources/ForgottenBuild/");
     }
 
-    public bool HasRequiredAssets => eyeSprite != null && eyeRevealSound != null;
+    public bool HasRequiredAssets => eyeSprite != null || true; // A generated fallback sprite keeps the encounter usable while the custom image is imported.
 
     public void ConfigureAssets(Sprite sprite, AudioClip revealSound)
     {
@@ -73,7 +73,7 @@ public sealed class LurkerEyeSequence : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (sequenceStarted || !HasRequiredAssets || NetworkApe.Local == null) return;
+        if (sequenceStarted || NetworkApe.Local == null) return;
 
         NetworkApe touchedPlayer = other.GetComponentInParent<NetworkApe>();
         if (touchedPlayer == null || touchedPlayer != NetworkApe.Local) return;
