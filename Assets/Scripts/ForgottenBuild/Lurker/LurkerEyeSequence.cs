@@ -60,6 +60,12 @@ public sealed class LurkerEyeSequence : MonoBehaviour
 
     public bool HasRequiredAssets => eyeSprite != null && eyeRevealSound != null;
 
+    public void ConfigureAssets(Sprite sprite, AudioClip revealSound)
+    {
+        eyeSprite = sprite;
+        eyeRevealSound = revealSound;
+    }
+
     private void OnTriggerEnter(Collider other)
     {
         if (sequenceStarted || !HasRequiredAssets || NetworkApe.Local == null) return;
@@ -73,7 +79,7 @@ public sealed class LurkerEyeSequence : MonoBehaviour
     private void BeginSequence(NetworkApe localPlayer)
     {
         sequenceStarted = true;
-        playerCamera = localPlayer.head != null ? localPlayer.head.GetComponent<Camera>() : Camera.main;
+        playerCamera = localPlayer.head != null ? localPlayer.head.GetComponentInChildren<Camera>() : Camera.main;
         if (playerCamera == null) playerCamera = Camera.main;
 
         // Hide the Lurker locally; do not destroy or despawn its network object.
