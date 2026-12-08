@@ -33,6 +33,12 @@ public sealed class LurkerEyeSequence : MonoBehaviour
     private readonly List<Light> disabledLights = new List<Light>();
     private readonly List<bool> priorLightStates = new List<bool>();
 
+    public void Configure(Sprite sprite, AudioClip revealSound)
+    {
+        eyeSprite = sprite;
+        eyeRevealSound = revealSound;
+    }
+
     private void OnTriggerEnter(Collider other)
     {
         if (sequenceStarted || NetworkApe.Local == null) return;
@@ -120,7 +126,8 @@ public sealed class LurkerEyeSequence : MonoBehaviour
 
     private void SpawnEyeBehindPlayer()
     {
-        if (eyeSpawned || playerCamera == null || eyeSprite == null) return;
+        if (eyeSpawned || playerCamera == null) return;
+        if (eyeSprite == null) eyeSprite = CreateFallbackEyeSprite();
 
         Vector3 position = playerCamera.transform.position
                          - playerCamera.transform.forward * eyeSpawnBehindPlayer
@@ -143,6 +150,36 @@ public sealed class LurkerEyeSequence : MonoBehaviour
         oneShotSource.volume = 1f;
 
         eyeSpawned = true;
+    }
+
+    private Sprite CreateFallbackEyeSprite()
+    {
+        const int size = 128;
+        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        texture.name = "THE_EYE_Fallback";
+        Color clear = new Color(0f, 0f, 0f, 0f);
+        Color white = Color.white;
+        Color iris = new Color(0.72f, 0.04f, 0.04f, 1f);
+        Color pupil = Color.black;
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            float nx = (x - 63.5f) / 57f;
+            float ny = (y - 63.5f) / 35f;
+            float eyeShape = nx * nx + ny * ny;
+            Color c = clear;
+            if (eyeShape <= 1f)
+            {
+                c = white;
+                float dx = (x - 63.5f) / 23f;
+                float dy = (y - 63.5f) / 23f;
+                if (dx * dx + dy * dy <= 1f) c = iris;
+                if (dx * dx + dy * dy <= 0.28f) c = pupil;
+            }
+            texture.SetPixel(x, y, c);
+        }
+        texture.Apply();
+        return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
     }
 
     private void Update()
