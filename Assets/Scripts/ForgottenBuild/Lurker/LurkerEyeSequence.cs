@@ -35,8 +35,10 @@ public sealed class LurkerEyeSequence : MonoBehaviour
 
     public void Configure(Sprite sprite, AudioClip revealSound)
     {
-        eyeSprite = sprite;
-        eyeRevealSound = revealSound;
+        // AddComponent invokes Awake immediately; never overwrite assets Awake
+        // successfully loaded from Resources with null arguments from the installer.
+        if (sprite != null) eyeSprite = sprite;
+        if (revealSound != null) eyeRevealSound = revealSound;
     }
 
     private void Awake()
@@ -63,12 +65,12 @@ public sealed class LurkerEyeSequence : MonoBehaviour
             Debug.LogWarning("[Gilla ARG] Lurker encounter is waiting for THE_EYE.png and E200_FakeDespawn.mp3 in Assets/Resources/ForgottenBuild/");
     }
 
-    public bool HasRequiredAssets => true; // The encounter can use a generated sprite and silent reveal until custom assets are imported.
+    public bool HasRequiredAssets => eyeSprite != null && eyeRevealSound != null;
 
     public void ConfigureAssets(Sprite sprite, AudioClip revealSound)
     {
-        eyeSprite = sprite;
-        eyeRevealSound = revealSound;
+        if (sprite != null) eyeSprite = sprite;
+        if (revealSound != null) eyeRevealSound = revealSound;
     }
 
     private void OnTriggerEnter(Collider other)
