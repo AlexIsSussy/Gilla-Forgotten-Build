@@ -1,26 +1,31 @@
 # Lurker → THE EYE local encounter
 
-The lobby installer now creates a **client-local Lurker** from the local player's actual Gilla avatar. It only runs while the `LobbyRooms` scene object exists, so the encounter is not installed in gameplay maps. It prefers the existing `Monster_Grinner_Rig` inside that lobby as its placement anchor; if that anchor is absent, it places the Lurker a few metres from the local player.
+`LurkerEncounterInstaller` is the single active runtime installer for the `Main` scene. It looks for the lobby anchor (`Mode lobby 13` or `ModeLobby`) and creates local-only Lurker decoys at lobby corners after the local Fusion avatar is ready. The retired `LurkerLobbyInstaller` is intentionally inert so it cannot create duplicate encounters.
 
-## Required uploaded assets
+## Optional custom assets
 
-Place the two supplied files at these exact paths in the Unity project:
+The encounter can run without custom assets using a generated placeholder eye sprite. To use the supplied 2D Eye image, import it at:
 
-- `Assets/Resources/ForgottenBuild/THE_EYE.png` — the 2D Eye sprite
-- `Assets/Resources/ForgottenBuild/E200_FakeDespawn.mp3` — the supplied E-200 fake despawn sound
+- `Assets/Resources/ForgottenBuild/THE_EYE.png` — set Texture Type to Sprite (2D and UI)
 
-Unity imports the PNG as a Sprite (Texture Type: Sprite (2D and UI)) and the MP3 as an AudioClip. The code loads them by the Resources keys `ForgottenBuild/THE_EYE` and `ForgottenBuild/E200_FakeDespawn`.
+To use the supplied E-200 fake despawn sound, import it at:
+
+- `Assets/Resources/ForgottenBuild/E200_FakeDespawn.mp3` — Unity imports it as an AudioClip
+
+The scripts load these Resources keys: `ForgottenBuild/THE_EYE` and `ForgottenBuild/E200_FakeDespawn`. If the custom sprite is absent, a simple generated eye placeholder is used. If the audio is absent, the Eye still disappears when seen, but the reveal is silent until the clip is imported.
 
 ## Runtime behaviour
 
-- The installer waits for the local Fusion player, the lobby root, and both assets.
-- It clones the local player's Gilla avatar as a visual-only Lurker, darkens it, stretches the arm bones, and adds a local trigger collider.
-- Touching it only reacts to `NetworkApe.Local`.
-- The Lurker and other `MonsterNet` monsters are hidden/silenced on that player's client only. No Fusion NetworkObject is despawned and no room state is changed.
-- Local lights are disabled while player-rig lights are preserved.
-- THE EYE appears behind the player's view. Looking at it hides the sprite and plays the supplied one-shot audio.
-- The blackout and monster silence intentionally remain after THE EYE is seen.
+- The installer waits up to 45 seconds for the local Fusion player, then places four local Lurker decoys at the lobby bounds' corners.
+- Each Lurker is a visual-only clone of the local Gilla avatar, darkened with elongated arm bones and a local trigger collider.
+- Touching a Lurker triggers only on the local player's client.
+- The touched Lurker and the other local decoys are hidden. Other `MonsterNet` monster renderers are hidden and their AudioSources stopped/muted locally.
+- The blackout disables scene lights while preserving lights parented to the local player's rig, including the flashlight.
+- THE EYE appears behind the local player's camera. Looking directly toward it hides the sprite and plays the optional reveal sound.
+- The blackout and silence remain after THE EYE is seen.
 
-## Multiplayer isolation
+## Multiplayer isolation and limitations
 
-The Lurker clone and encounter sequence are local GameObjects. They are not spawned through Fusion, do not modify Photon/Fusion room properties, and do not affect other players' clients.
+The encounter uses local GameObjects. It does not despawn Fusion NetworkObjects, modify Photon room state, or affect other players' clients. Monster AI/network objects may continue running invisibly on the local client; destroying shared network objects from one player's local trigger would disrupt multiplayer and is intentionally avoided.
+
+The repository scripts have been committed and retrieved for content verification, but they have not yet been compiled or play-tested in Unity. The actual custom sprite and MP3 must still be imported into the Resources folder, and the Quest build must be tested.
