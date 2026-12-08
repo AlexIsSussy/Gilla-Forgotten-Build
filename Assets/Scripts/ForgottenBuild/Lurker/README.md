@@ -1,29 +1,26 @@
-# Lurker → THE EYE lobby encounter
+# Lurker → THE EYE local encounter
 
-The lobby encounter is installed automatically when the `Main` scene loads.
+The lobby installer now creates a **client-local Lurker** from the local player's actual Gilla avatar. It only runs while the `LobbyRooms` scene object exists, so the encounter is not installed in gameplay maps. It prefers the existing `Monster_Grinner_Rig` inside that lobby as its placement anchor; if that anchor is absent, it places the Lurker a few metres from the local player.
+
+## Required uploaded assets
+
+Place the two supplied files at these exact paths in the Unity project:
+
+- `Assets/Resources/ForgottenBuild/THE_EYE.png` — the 2D Eye sprite
+- `Assets/Resources/ForgottenBuild/E200_FakeDespawn.mp3` — the supplied E-200 fake despawn sound
+
+Unity imports the PNG as a Sprite (Texture Type: Sprite (2D and UI)) and the MP3 as an AudioClip. The code loads them by the Resources keys `ForgottenBuild/THE_EYE` and `ForgottenBuild/E200_FakeDespawn`.
 
 ## Runtime behaviour
 
-- The installer looks for the lobby group named `Mode lobby 13...` (with `ModeLobby` as a fallback).
-- Four local-only Lurkers are placed near the four corners of that lobby group's renderer bounds.
-- Each Lurker uses a clone of the local Gilla avatar, blackened with elongated arms.
-- The Lurkers have local trigger colliders. Only the local player touching one starts that player's sequence.
-- No Fusion NetworkObject is spawned or despawned. Other players' monsters, lights, and audio are not changed.
-- The local Lurker and other MonsterNet visuals/audio are hidden/silenced; scene lights are disabled except lights attached to the local player's head/rig.
-- THE EYE appears behind the local player's camera. Looking at it hides the sprite and plays the reveal clip. The blackout remains.
+- The installer waits for the local Fusion player, the lobby root, and both assets.
+- It clones the local player's Gilla avatar as a visual-only Lurker, darkens it, stretches the arm bones, and adds a local trigger collider.
+- Touching it only reacts to `NetworkApe.Local`.
+- The Lurker and other `MonsterNet` monsters are hidden/silenced on that player's client only. No Fusion NetworkObject is despawned and no room state is changed.
+- Local lights are disabled while player-rig lights are preserved.
+- THE EYE appears behind the player's view. Looking at it hides the sprite and plays the supplied one-shot audio.
+- The blackout and monster silence intentionally remain after THE EYE is seen.
 
-## Add the supplied assets
+## Multiplayer isolation
 
-Place the user's 2D eye sprite at:
-
-`Assets/Resources/THE_EYE.png`
-
-Place the supplied sound at:
-
-`Assets/Resources/Interminable Rooms E-200 Fake Despawn Sound.mp3`
-
-Unity will import these as a Sprite and AudioClip. The installer loads them by the resource names above. If the sprite is absent, the script draws a simple fallback eye so the sequence can still be tested. If the audio is absent, the Eye still disappears but no reveal sound can play.
-
-## Build/test notes
-
-The installer is runtime-driven and does not require manually editing the large `Main.unity` scene. Build the project and test in the lobby. Confirm the lobby group bounds include the intended four corners; if the Lurkers appear outside the playable area, adjust the bounds or the 1.25 m corner inset in `LurkerEncounterInstaller.cs`.
+The Lurker clone and encounter sequence are local GameObjects. They are not spawned through Fusion, do not modify Photon/Fusion room properties, and do not affect other players' clients.
