@@ -63,7 +63,7 @@ public sealed class LurkerEyeSequence : MonoBehaviour
             Debug.LogWarning("[Gilla ARG] Lurker encounter is waiting for THE_EYE.png and E200_FakeDespawn.mp3 in Assets/Resources/ForgottenBuild/");
     }
 
-    public bool HasRequiredAssets => eyeSprite != null || true; // A generated fallback sprite keeps the encounter usable while the custom image is imported.
+    public bool HasRequiredAssets => true; // The encounter can use a generated sprite and silent reveal until custom assets are imported.
 
     public void ConfigureAssets(Sprite sprite, AudioClip revealSound)
     {
@@ -108,6 +108,15 @@ public sealed class LurkerEyeSequence : MonoBehaviour
             if (monster == null || monster.gameObject == gameObject) continue;
             HideHierarchy(monster.gameObject);
         }
+
+        // Also hide every other locally-instantiated Lurker decoy.
+        LurkerEyeSequence[] lurkers = FindObjectsByType<LurkerEyeSequence>(FindObjectsSortMode.None);
+        for (int i = 0; i < lurkers.Length; i++)
+        {
+            LurkerEyeSequence lurker = lurkers[i];
+            if (lurker == null || lurker == this) continue;
+            HideHierarchy(lurker.gameObject);
+        }
     }
 
     private void HideHierarchy(GameObject root)
@@ -135,7 +144,7 @@ public sealed class LurkerEyeSequence : MonoBehaviour
     private void BlackoutLocalScene()
     {
         Light[] lights = FindObjectsByType<Light>(FindObjectsSortMode.None);
-        Transform head = NetworkApe.Local != null ? NetworkApe.Local.head : null;
+        Transform playerRoot = NetworkApe.Local != null ? NetworkApe.Local.transform : null;
 
         for (int i = 0; i < lights.Length; i++)
         {
@@ -143,8 +152,8 @@ public sealed class LurkerEyeSequence : MonoBehaviour
             if (light == null) continue;
 
             // Preserve any flashlight or other light parented to the local player's rig.
-            if (head != null && (light.transform == head || light.transform.IsChildOf(head) ||
-                                 head.IsChildOf(light.transform)))
+            if (playerRoot != null && (light.transform == playerRoot || light.transform.IsChildOf(playerRoot) ||
+                                 playerRoot.IsChildOf(light.transform)))
                 continue;
 
             disabledLights.Add(light);
