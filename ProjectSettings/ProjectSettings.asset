@@ -170,7 +170,7 @@ PlayerSettings:
   androidMaxAspectRatio: 2.4
   androidMinAspectRatio: 1
   applicationIdentifier:
-    Android: com.gillaredux.stripes
+    Android: Gilla.Forgotten.build
     Standalone: com.gillaredux.stripes
   buildNumber:
     Standalone: 0
