@@ -39,9 +39,30 @@ public sealed class LurkerEyeSequence : MonoBehaviour
         eyeRevealSound = revealSound;
     }
 
+    private void Awake()
+    {
+        if (eyeSprite == null) eyeSprite = Resources.Load<Sprite>("ForgottenBuild/THE_EYE");
+        if (eyeRevealSound == null) eyeRevealSound = Resources.Load<AudioClip>("ForgottenBuild/E200_FakeDespawn");
+
+        SphereCollider trigger = GetComponent<SphereCollider>();
+        if (trigger == null) trigger = gameObject.AddComponent<SphereCollider>();
+        trigger.isTrigger = true;
+        if (trigger.radius < 0.5f) trigger.radius = 0.75f;
+
+        Rigidbody body = GetComponent<Rigidbody>();
+        if (body == null) body = gameObject.AddComponent<Rigidbody>();
+        body.isKinematic = true;
+        body.useGravity = false;
+
+        if (eyeSprite == null || eyeRevealSound == null)
+            Debug.LogWarning("[Gilla ARG] Lurker encounter is waiting for THE_EYE.png and E200_FakeDespawn.mp3 in Assets/Resources/ForgottenBuild/");
+    }
+
+    public bool HasRequiredAssets => eyeSprite != null && eyeRevealSound != null;
+
     private void OnTriggerEnter(Collider other)
     {
-        if (sequenceStarted || NetworkApe.Local == null) return;
+        if (sequenceStarted || !HasRequiredAssets || NetworkApe.Local == null) return;
 
         NetworkApe touchedPlayer = other.GetComponentInParent<NetworkApe>();
         if (touchedPlayer == null || touchedPlayer != NetworkApe.Local) return;
