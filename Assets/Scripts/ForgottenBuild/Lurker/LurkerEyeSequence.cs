@@ -27,6 +27,7 @@ public sealed class LurkerEyeSequence : MonoBehaviour
     private Camera playerCamera;
     private GameObject eyeObject;
     private AudioSource oneShotSource;
+    private SpriteRenderer eyeRenderer;
     private readonly List<Renderer> hiddenRenderers = new List<Renderer>();
     private readonly List<AudioSource> silencedSources = new List<AudioSource>();
     private readonly List<Light> disabledLights = new List<Light>();
@@ -130,10 +131,10 @@ public sealed class LurkerEyeSequence : MonoBehaviour
         eyeObject.transform.rotation = Quaternion.LookRotation(
             playerCamera.transform.position - position, Vector3.up);
 
-        SpriteRenderer spriteRenderer = eyeObject.AddComponent<SpriteRenderer>();
-        spriteRenderer.sprite = eyeSprite;
-        spriteRenderer.color = Color.white;
-        spriteRenderer.sortingOrder = 100;
+        eyeRenderer = eyeObject.AddComponent<SpriteRenderer>();
+        eyeRenderer.sprite = eyeSprite;
+        eyeRenderer.color = Color.white;
+        eyeRenderer.sortingOrder = 100;
         eyeObject.transform.localScale = Vector3.one * eyeSize;
 
         oneShotSource = eyeObject.AddComponent<AudioSource>();
@@ -155,10 +156,15 @@ public sealed class LurkerEyeSequence : MonoBehaviour
         float alignment = Vector3.Dot(playerCamera.transform.forward, toEye / distance);
         if (alignment < lookDotThreshold) return;
 
-        eyeObject.SetActive(false);
+        // Hide only the sprite so its AudioSource can finish playing on the active object.
+        if (eyeRenderer != null) eyeRenderer.enabled = false;
         if (eyeRevealSound != null && oneShotSource != null)
             oneShotSource.PlayOneShot(eyeRevealSound);
         eyeSpawned = false;
+        if (eyeRevealSound != null)
+            Destroy(eyeObject, eyeRevealSound.length + 0.25f);
+        else
+            Destroy(eyeObject);
     }
 
     private void OnDestroy()
