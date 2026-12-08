@@ -136,7 +136,14 @@ public sealed class LurkerEncounterInstaller : MonoBehaviour
         // Remove copied gameplay/network behaviours but retain the avatar renderers.
         MonoBehaviour[] behaviours = visual.GetComponentsInChildren<MonoBehaviour>(true);
         for (int i = 0; i < behaviours.Length; i++)
-            if (behaviours[i] != null) Destroy(behaviours[i]);
+        {
+            if (behaviours[i] == null) continue;
+            // The source local-player avatar is intentionally inactive. Disable
+            // scripts before destroying them so activating this visual-only clone
+            // cannot briefly run copied player/network behaviours.
+            behaviours[i].enabled = false;
+            Destroy(behaviours[i]);
+        }
 
         Collider[] colliders = visual.GetComponentsInChildren<Collider>(true);
         for (int i = 0; i < colliders.Length; i++)
@@ -168,6 +175,11 @@ public sealed class LurkerEncounterInstaller : MonoBehaviour
             if (bones[i].name == "Gilla_ArmL" || bones[i].name == "Gilla_ArmR")
                 bones[i].localScale = Vector3.Scale(bones[i].localScale, new Vector3(1f, 1.65f, 1f));
         }
+
+        // NetworkApe disables its own avatar object for the local player.
+        // Instantiate therefore starts inactive; activate only after copied
+        // gameplay behaviours have been disabled and scheduled for removal.
+        visual.SetActive(true);
 
         LurkerEyeSequence sequence = root.AddComponent<LurkerEyeSequence>();
         sequence.Configure(eye, reveal);
