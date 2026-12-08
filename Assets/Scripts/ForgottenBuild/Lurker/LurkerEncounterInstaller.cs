@@ -10,8 +10,8 @@ using UnityEngine.SceneManagement;
 public sealed class LurkerEncounterInstaller : MonoBehaviour
 {
     private const string RootPrefix = "FB_LocalLurker_";
-    private const string EyeSpriteResource = "THE_EYE";
-    private const string EyeSoundResource = "Interminable Rooms E-200 Fake Despawn Sound";
+    private const string EyeSpriteResource = "ForgottenBuild/THE_EYE";
+    private const string EyeSoundResource = "ForgottenBuild/E200_FakeDespawn";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Register()
