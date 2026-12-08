@@ -44,10 +44,15 @@ public sealed class LurkerEyeSequence : MonoBehaviour
         if (eyeSprite == null) eyeSprite = Resources.Load<Sprite>("ForgottenBuild/THE_EYE");
         if (eyeRevealSound == null) eyeRevealSound = Resources.Load<AudioClip>("ForgottenBuild/E200_FakeDespawn");
 
-        SphereCollider trigger = GetComponent<SphereCollider>();
-        if (trigger == null) trigger = gameObject.AddComponent<SphereCollider>();
+        Collider trigger = GetComponent<Collider>();
+        if (trigger == null)
+        {
+            SphereCollider sphere = gameObject.AddComponent<SphereCollider>();
+            sphere.radius = 0.75f;
+            trigger = sphere;
+        }
+        trigger.enabled = true;
         trigger.isTrigger = true;
-        if (trigger.radius < 0.5f) trigger.radius = 0.75f;
 
         Rigidbody body = GetComponent<Rigidbody>();
         if (body == null) body = gameObject.AddComponent<Rigidbody>();
