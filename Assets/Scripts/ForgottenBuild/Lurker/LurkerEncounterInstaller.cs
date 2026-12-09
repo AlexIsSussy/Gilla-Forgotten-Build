@@ -31,15 +31,10 @@ public sealed class LurkerEncounterInstaller : MonoBehaviour
         if (!scene.IsValid() || scene.name != "Main") return;
         if (GameObject.Find(RootPrefix + "Installer") != null) return;
 
-        Transform lobby = FindLobbyAnchor();
-        if (lobby == null)
-        {
-            Debug.LogWarning("[ForgottenBuild] Lurker installer: lobby anchor not found; encounters were not spawned.");
-            return;
-        }
-
+        // Create the bootstrapper immediately. The lobby hierarchy can finish loading
+        // after sceneLoaded, so the component retries instead of permanently giving up.
         GameObject host = new GameObject(RootPrefix + "Installer");
-        host.transform.SetParent(lobby, false);
+        SceneManager.MoveGameObjectToScene(host, scene);
         host.AddComponent<LurkerEncounterInstaller>();
     }
 
@@ -59,20 +54,31 @@ public sealed class LurkerEncounterInstaller : MonoBehaviour
 
     private IEnumerator Start()
     {
-        // Wait for Fusion's local player rig; this is client-side presentation only.
-        float deadline = Time.realtimeSinceStartup + 45f;
-        while (NetworkApe.Local == null && Time.realtimeSinceStartup < deadline)
+        // Wait for both the local Fusion avatar and the lobby anchor. Some Gilla
+        // scene roots become available a few frames after the Main scene is loaded.
+        float deadline = Time.realtimeSinceStartup + 90f;
+        NetworkApe local = null;
+        Transform lobby = null;
+        while (Time.realtimeSinceStartup < deadline)
+        {
+            if (local == null || local.ape == null) local = NetworkApe.Local;
+            if (lobby == null) lobby = FindLobbyAnchor();
+            if (local != null && local.ape != null && lobby != null) break;
             yield return null;
+        }
 
-        NetworkApe local = NetworkApe.Local;
         if (local == null || local.ape == null)
         {
-            Debug.LogWarning("[ForgottenBuild] Lurker installer: local player avatar was not ready.");
+            Debug.LogWarning("[ForgottenBuild] Lurker installer: local player avatar was not ready after 90 seconds.");
+            yield break;
+        }
+        if (lobby == null)
+        {
+            Debug.LogWarning("[ForgottenBuild] Lurker installer: lobby anchor was not found after 90 seconds.");
             yield break;
         }
 
-        Transform lobby = transform.parent;
-        if (lobby == null) yield break;
+        transform.SetParent(lobby, true);
 
         Bounds bounds;
         if (!TryGetLobbyBounds(lobby, out bounds))
@@ -81,12 +87,18 @@ public sealed class LurkerEncounterInstaller : MonoBehaviour
             bounds = new Bounds(center, new Vector3(12f, 3f, 12f));
         }
 
+        // The Lurker root is at floor height; its trigger is already raised to
+        // chest height. Keeping the root at min.y avoids floating the avatar and
+        // lifting the trigger out of reach.
+        float marginX = Mathf.Min(1.25f, Mathf.Max(0.15f, bounds.size.x * 0.2f));
+        float marginZ = Mathf.Min(1.25f, Mathf.Max(0.15f, bounds.size.z * 0.2f));
+        float floorY = bounds.min.y + 0.05f;
         Vector3[] corners =
         {
-            new Vector3(bounds.min.x + 1.25f, bounds.min.y + 0.9f, bounds.min.z + 1.25f),
-            new Vector3(bounds.min.x + 1.25f, bounds.min.y + 0.9f, bounds.max.z - 1.25f),
-            new Vector3(bounds.max.x - 1.25f, bounds.min.y + 0.9f, bounds.min.z + 1.25f),
-            new Vector3(bounds.max.x - 1.25f, bounds.min.y + 0.9f, bounds.max.z - 1.25f)
+            new Vector3(bounds.min.x + marginX, floorY, bounds.min.z + marginZ),
+            new Vector3(bounds.min.x + marginX, floorY, bounds.max.z - marginZ),
+            new Vector3(bounds.max.x - marginX, floorY, bounds.min.z + marginZ),
+            new Vector3(bounds.max.x - marginX, floorY, bounds.max.z - marginZ)
         };
 
         Sprite eye = Resources.Load<Sprite>(EyeSpriteResource);
@@ -104,9 +116,23 @@ public sealed class LurkerEncounterInstaller : MonoBehaviour
         for (int i = 0; i < renderers.Length; i++)
         {
             Renderer renderer = renderers[i];
-            if (renderer == null || !renderer.enabled) continue;
+            if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy) continue;
             if (!found) { bounds = renderer.bounds; found = true; }
             else bounds.Encapsulate(renderer.bounds);
+        }
+
+        // Some lobby variants use collider-only geometry or disabled decorative
+        // renderers. Use their solid colliders as a bounds source in that case.
+        if (!found)
+        {
+            Collider[] colliders = lobby.GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < colliders.Length; i++)
+            {
+                Collider item = colliders[i];
+                if (item == null || !item.enabled || !item.gameObject.activeInHierarchy || item.isTrigger) continue;
+                if (!found) { bounds = item.bounds; found = true; }
+                else bounds.Encapsulate(item.bounds);
+            }
         }
         return found;
     }

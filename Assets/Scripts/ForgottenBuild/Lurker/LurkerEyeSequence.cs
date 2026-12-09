@@ -28,6 +28,7 @@ public sealed class LurkerEyeSequence : MonoBehaviour
     private GameObject eyeObject;
     private AudioSource oneShotSource;
     private SpriteRenderer eyeRenderer;
+    private Collider touchCollider;
     private readonly List<Renderer> hiddenRenderers = new List<Renderer>();
     private readonly List<AudioSource> silencedSources = new List<AudioSource>();
     private readonly List<Light> disabledLights = new List<Light>();
@@ -46,15 +47,16 @@ public sealed class LurkerEyeSequence : MonoBehaviour
         if (eyeSprite == null) eyeSprite = Resources.Load<Sprite>("ForgottenBuild/THE_EYE");
         if (eyeRevealSound == null) eyeRevealSound = Resources.Load<AudioClip>("ForgottenBuild/E200_FakeDespawn");
 
-        Collider trigger = GetComponent<Collider>();
-        if (trigger == null)
+        touchCollider = GetComponent<Collider>();
+        if (touchCollider == null)
         {
             SphereCollider sphere = gameObject.AddComponent<SphereCollider>();
-            sphere.radius = 0.75f;
-            trigger = sphere;
+            sphere.radius = 0.85f;
+            sphere.center = Vector3.up * 0.9f;
+            touchCollider = sphere;
         }
-        trigger.enabled = true;
-        trigger.isTrigger = true;
+        touchCollider.enabled = true;
+        touchCollider.isTrigger = true;
 
         Rigidbody body = GetComponent<Rigidbody>();
         if (body == null) body = gameObject.AddComponent<Rigidbody>();
@@ -78,9 +80,55 @@ public sealed class LurkerEyeSequence : MonoBehaviour
         if (sequenceStarted || NetworkApe.Local == null) return;
 
         NetworkApe touchedPlayer = other.GetComponentInParent<NetworkApe>();
-        if (touchedPlayer == null || touchedPlayer != NetworkApe.Local) return;
+        if (touchedPlayer == NetworkApe.Local)
+            BeginSequence(touchedPlayer);
+    }
 
-        BeginSequence(touchedPlayer);
+    private void UpdateTouchFallback()
+    {
+        if (sequenceStarted) return;
+        NetworkApe local = NetworkApe.Local;
+        if (local == null) return;
+
+        // Quest hand/head colliders are not always children of NetworkApe.
+        // Check the actual tracked rig transforms as a fallback to physics callbacks.
+        if (IsTouching(local.head) || IsTouching(local.leftHand) || IsTouching(local.rightHand))
+            BeginSequence(local);
+    }
+
+    private bool IsTouching(Transform trackedPoint)
+    {
+        if (trackedPoint == null) return false;
+        if (touchCollider == null)
+            return Vector3.Distance(trackedPoint.position, transform.position) <= 1.1f;
+
+        Vector3 closest = touchCollider.ClosestPoint(trackedPoint.position);
+        return (trackedPoint.position - closest).sqrMagnitude <= 0.16f;
+    }
+
+    private void Update()
+    {
+        if (!sequenceStarted)
+            UpdateTouchFallback();
+
+        if (!eyeSpawned || eyeObject == null || playerCamera == null) return;
+
+        Vector3 toEye = eyeObject.transform.position - playerCamera.transform.position;
+        float distance = toEye.magnitude;
+        if (distance > eyeLookDistance || distance < 0.01f) return;
+
+        float alignment = Vector3.Dot(playerCamera.transform.forward, toEye / distance);
+        if (alignment < lookDotThreshold) return;
+
+        // Hide only the sprite so its AudioSource can finish playing on the active object.
+        if (eyeRenderer != null) eyeRenderer.enabled = false;
+        if (eyeRevealSound != null && oneShotSource != null)
+            oneShotSource.PlayOneShot(eyeRevealSound);
+        eyeSpawned = false;
+        if (eyeRevealSound != null)
+            Destroy(eyeObject, eyeRevealSound.length + 0.25f);
+        else
+            Destroy(eyeObject);
     }
 
     private void BeginSequence(NetworkApe localPlayer)
@@ -233,28 +281,6 @@ public sealed class LurkerEyeSequence : MonoBehaviour
         }
         texture.Apply();
         return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
-    }
-
-    private void Update()
-    {
-        if (!eyeSpawned || eyeObject == null || playerCamera == null) return;
-
-        Vector3 toEye = eyeObject.transform.position - playerCamera.transform.position;
-        float distance = toEye.magnitude;
-        if (distance > eyeLookDistance || distance < 0.01f) return;
-
-        float alignment = Vector3.Dot(playerCamera.transform.forward, toEye / distance);
-        if (alignment < lookDotThreshold) return;
-
-        // Hide only the sprite so its AudioSource can finish playing on the active object.
-        if (eyeRenderer != null) eyeRenderer.enabled = false;
-        if (eyeRevealSound != null && oneShotSource != null)
-            oneShotSource.PlayOneShot(eyeRevealSound);
-        eyeSpawned = false;
-        if (eyeRevealSound != null)
-            Destroy(eyeObject, eyeRevealSound.length + 0.25f);
-        else
-            Destroy(eyeObject);
     }
 
     private void OnDestroy()
