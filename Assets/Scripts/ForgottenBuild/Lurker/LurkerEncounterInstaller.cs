@@ -59,11 +59,16 @@ public sealed class LurkerEncounterInstaller : MonoBehaviour
         float deadline = Time.realtimeSinceStartup + 90f;
         NetworkApe local = null;
         Transform lobby = null;
+        Bounds baseBounds = default(Bounds);
+        bool hasBaseBounds = false;
         while (Time.realtimeSinceStartup < deadline)
         {
             if (local == null || local.ape == null) local = NetworkApe.Local;
             if (lobby == null) lobby = FindLobbyAnchor();
-            if (local != null && local.ape != null && lobby != null) break;
+            hasBaseBounds = GillaPlaces.AreaNamed("the base", out baseBounds);
+            // Some Gilla builds do not expose a named lobby GameObject. The game's
+            // own GillaPlaces base bounds are the authoritative fallback in that case.
+            if (local != null && local.ape != null && (lobby != null || hasBaseBounds)) break;
             yield return null;
         }
 
@@ -72,20 +77,23 @@ public sealed class LurkerEncounterInstaller : MonoBehaviour
             Debug.LogWarning("[ForgottenBuild] Lurker installer: local player avatar was not ready after 90 seconds.");
             yield break;
         }
-        if (lobby == null)
+        if (lobby == null && !hasBaseBounds)
         {
-            Debug.LogWarning("[ForgottenBuild] Lurker installer: lobby anchor was not found after 90 seconds.");
+            Debug.LogWarning("[ForgottenBuild] Lurker installer: neither a lobby anchor nor GillaPlaces 'the base' bounds were found.");
             yield break;
         }
 
-        transform.SetParent(lobby, true);
+        if (lobby != null)
+            transform.SetParent(lobby, true);
 
-        Bounds bounds;
-        if (!TryGetLobbyBounds(lobby, out bounds))
-        {
-            Vector3 center = lobby.position;
-            bounds = new Bounds(center, new Vector3(12f, 3f, 12f));
-        }
+        Bounds bounds = baseBounds;
+        if (lobby != null && TryGetLobbyBounds(lobby, out Bounds sceneLobbyBounds))
+            bounds = sceneLobbyBounds;
+        else if (!hasBaseBounds && lobby != null)
+            bounds = new Bounds(lobby.position, new Vector3(12f, 3f, 12f));
+
+        Debug.Log("[ForgottenBuild] Installing local Lurker encounters inside " +
+            (lobby != null ? lobby.name : "GillaPlaces: the base") + " bounds.");
 
         // The Lurker root is at floor height; its trigger is already raised to
         // chest height. Keeping the root at min.y avoids floating the avatar and
