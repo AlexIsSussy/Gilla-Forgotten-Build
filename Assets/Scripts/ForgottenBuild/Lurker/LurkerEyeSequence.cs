@@ -75,13 +75,25 @@ public sealed class LurkerEyeSequence : MonoBehaviour
         if (revealSound != null) eyeRevealSound = revealSound;
     }
 
-    private void OnTriggerEnter(Collider other)
-    {
-        if (sequenceStarted || NetworkApe.Local == null) return;
+    private void OnTriggerEnter(Collider other) => TryBeginFromCollider(other);
+    private void OnTriggerStay(Collider other) => TryBeginFromCollider(other);
 
+    private void TryBeginFromCollider(Collider other)
+    {
+        if (sequenceStarted || other == null) return;
+        NetworkApe local = NetworkApe.Local;
+        if (local == null) return;
+
+        // First accept the normal player hierarchy. Quest tracked-hand colliders can
+        // be separate objects, so also compare the collider against the local rig.
         NetworkApe touchedPlayer = other.GetComponentInParent<NetworkApe>();
-        if (touchedPlayer == NetworkApe.Local)
-            BeginSequence(touchedPlayer);
+        if (touchedPlayer == local || IsTouching(local.head) ||
+            IsTouching(local.leftHand) || IsTouching(local.rightHand) ||
+            IsTouching(local.transform))
+        {
+            Debug.Log("[Gilla ARG] Lurker touch detected; starting local Eye encounter.");
+            BeginSequence(local);
+        }
     }
 
     private void UpdateTouchFallback()
@@ -90,10 +102,14 @@ public sealed class LurkerEyeSequence : MonoBehaviour
         NetworkApe local = NetworkApe.Local;
         if (local == null) return;
 
-        // Quest hand/head colliders are not always children of NetworkApe.
-        // Check the actual tracked rig transforms as a fallback to physics callbacks.
-        if (IsTouching(local.head) || IsTouching(local.leftHand) || IsTouching(local.rightHand))
+        // Physics callbacks are inconsistent across some Quest rig colliders.
+        // Poll the tracked head/hands and avatar root every frame as a backup.
+        if (IsTouching(local.head) || IsTouching(local.leftHand) ||
+            IsTouching(local.rightHand) || IsTouching(local.transform))
+        {
+            Debug.Log("[Gilla ARG] Lurker proximity detected; starting local Eye encounter.");
             BeginSequence(local);
+        }
     }
 
     private bool IsTouching(Transform trackedPoint)
@@ -134,8 +150,22 @@ public sealed class LurkerEyeSequence : MonoBehaviour
     private void BeginSequence(NetworkApe localPlayer)
     {
         sequenceStarted = true;
-        playerCamera = localPlayer.head != null ? localPlayer.head.GetComponentInChildren<Camera>() : Camera.main;
+        playerCamera = localPlayer.head != null ? localPlayer.head.GetComponentInChildren<Camera>(true) : null;
         if (playerCamera == null) playerCamera = Camera.main;
+        if (playerCamera == null)
+        {
+            Camera[] cameras = FindObjectsByType<Camera>(FindObjectsSortMode.None);
+            for (int i = 0; i < cameras.Length; i++)
+            {
+                if (cameras[i] != null && cameras[i].isActiveAndEnabled)
+                {
+                    playerCamera = cameras[i];
+                    break;
+                }
+            }
+        }
+        if (playerCamera == null)
+            Debug.LogWarning("[Gilla ARG] No active camera found for THE EYE; encounter will still blackout and silence monsters.");
 
         // Hide the Lurker locally; do not destroy or despawn its network object.
         HideHierarchy(gameObject);
@@ -157,10 +187,13 @@ public sealed class LurkerEyeSequence : MonoBehaviour
             MonsterNet monster = monsters[i];
             if (monster == null || monster.gameObject == gameObject) continue;
 
-            // Stop the monster's local AI/audio presentation on this client.
-            // Keep its Fusion NetworkObject and NetworkBehaviour alive so this
-            // client never changes shared room state or affects other players.
-            if (monster.brain != null) monster.brain.enabled = false;
+            // Disable local presentation on the monster's complete visual root.
+            // Fusion objects remain alive; this is strictly a per-client effect.
+            if (monster.brain != null)
+            {
+                monster.brain.enabled = false;
+                HideHierarchy(monster.brain.gameObject);
+            }
             HideHierarchy(monster.gameObject);
         }
 
