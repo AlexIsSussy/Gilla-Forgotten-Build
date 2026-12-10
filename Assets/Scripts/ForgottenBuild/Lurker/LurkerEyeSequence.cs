@@ -107,11 +107,13 @@ public sealed class LurkerEyeSequence : MonoBehaviour
         // the NetworkApe's replicated head/hand references are not guaranteed to
         // be populated on every client build, while NetworkBootstrap owns the
         // locally tracked Quest transforms.
+        Camera localCamera = Camera.main;
         bool touchingRig =
             (rig != null && (IsTouching(rig.head) || IsTouching(rig.leftHand) ||
                              IsTouching(rig.rightHand))) ||
             (local != null && (IsTouching(local.head) || IsTouching(local.leftHand) ||
-                               IsTouching(local.rightHand) || IsTouching(local.transform)));
+                               IsTouching(local.rightHand) || IsTouching(local.transform))) ||
+            (localCamera != null && IsTouching(localCamera.transform));
 
         if (!touchingRig) return;
 
@@ -156,7 +158,13 @@ public sealed class LurkerEyeSequence : MonoBehaviour
             return Vector3.Distance(trackedPoint.position, transform.position) <= 5.0f;
 
         Vector3 closest = touchCollider.ClosestPoint(trackedPoint.position);
-        return (trackedPoint.position - closest).sqrMagnitude <= 2.25f;
+        if ((trackedPoint.position - closest).sqrMagnitude <= 2.25f)
+            return true;
+
+        // Some Gilla Quest builds do not expose the tracked rig points consistently.
+        // The local camera/root distance is a fallback so a visible body contact still
+        // starts the encounter even when the trigger callback and tracked points fail.
+        return Vector3.Distance(trackedPoint.position, transform.position) <= 5.5f;
     }
 
     private void Update()
