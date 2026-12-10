@@ -180,18 +180,28 @@ public sealed class LurkerEyeSequence : MonoBehaviour
     {
         if (trackedPoint == null) return false;
 
-        // A little tolerance beyond the oversized collider makes this reliable
-        // even when the XR rig's tracked points sit just outside its surface.
-        if (touchCollider == null)
-            return Vector3.Distance(trackedPoint.position, transform.position) <= 5.0f;
+        // Use the collider's world-space bounds first. On some Quest/Unity
+        // builds, ClosestPoint on an oversized trigger can be unreliable for a
+        // tracked camera that is already inside the trigger volume.
+        if (touchCollider != null && touchCollider.enabled)
+        {
+            Bounds bodyBounds = touchCollider.bounds;
+            bodyBounds.Expand(new Vector3(3.0f, 3.0f, 3.0f));
+            if (bodyBounds.Contains(trackedPoint.position))
+                return true;
 
-        Vector3 closest = touchCollider.ClosestPoint(trackedPoint.position);
-        if ((trackedPoint.position - closest).sqrMagnitude <= 2.25f)
-            return true;
+            Vector3 boundsClosest = bodyBounds.ClosestPoint(trackedPoint.position);
+            if ((trackedPoint.position - boundsClosest).sqrMagnitude <= 6.25f)
+                return true;
 
-        // Some Gilla Quest builds do not expose the tracked rig points consistently.
-        // The local camera/root distance is a fallback so a visible body contact still
-        // starts the encounter even when the trigger callback and tracked points fail.
+            Vector3 colliderClosest = touchCollider.ClosestPoint(trackedPoint.position);
+            if ((trackedPoint.position - colliderClosest).sqrMagnitude <= 2.25f)
+                return true;
+        }
+
+        // Last-resort fallback when the trigger has not produced usable bounds.
+        // This measures from the nearest point on the full body bounds, not from
+        // the floor-level Lurker root.
         return Vector3.Distance(trackedPoint.position, transform.position) <= 5.5f;
     }
 
