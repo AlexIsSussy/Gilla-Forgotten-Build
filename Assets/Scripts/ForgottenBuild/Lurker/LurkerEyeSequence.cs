@@ -275,15 +275,23 @@ public sealed class LurkerEyeSequence : MonoBehaviour
     {
         Light[] lights = FindObjectsByType<Light>(FindObjectsSortMode.None);
         Transform playerRoot = NetworkApe.Local != null ? NetworkApe.Local.transform : null;
+        Transform trackedRigRoot = NetworkBootstrap.Instance != null
+            ? NetworkBootstrap.Instance.transform : null;
 
         for (int i = 0; i < lights.Length; i++)
         {
             Light light = lights[i];
             if (light == null) continue;
 
-            // Preserve any flashlight or other light parented to the local player's rig.
-            if (playerRoot != null && (light.transform == playerRoot || light.transform.IsChildOf(playerRoot) ||
-                                 playerRoot.IsChildOf(light.transform)))
+            // Preserve the flashlight under either the local NetworkApe or the
+            // actual local Quest rig, depending on which path identified the player.
+            bool belongsToPlayer =
+                playerRoot != null && (light.transform == playerRoot ||
+                    light.transform.IsChildOf(playerRoot) || playerRoot.IsChildOf(light.transform));
+            bool belongsToTrackedRig =
+                trackedRigRoot != null && (light.transform == trackedRigRoot ||
+                    light.transform.IsChildOf(trackedRigRoot) || trackedRigRoot.IsChildOf(light.transform));
+            if (belongsToPlayer || belongsToTrackedRig)
                 continue;
 
             disabledLights.Add(light);
