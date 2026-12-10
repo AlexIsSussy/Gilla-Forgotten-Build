@@ -152,10 +152,15 @@ public sealed class LurkerEncounterInstaller : MonoBehaviour
         root.transform.position = position;
         root.transform.rotation = Quaternion.Euler(0f, 45f + index * 90f, 0f);
 
-        SphereCollider trigger = root.AddComponent<SphereCollider>();
+        // Oversized body-height trigger: the volume surrounds the Lurker's
+        // torso and arms rather than sitting near the floor. This is intentionally
+        // generous for Quest hand/head tracking and inconsistent player colliders.
+        CapsuleCollider trigger = root.AddComponent<CapsuleCollider>();
         trigger.isTrigger = true;
-        trigger.radius = 0.85f;
-        trigger.center = Vector3.up * 0.9f;
+        trigger.direction = 1; // Y axis
+        trigger.radius = 3.0f;
+        trigger.height = 7.0f;
+        trigger.center = Vector3.up * 3.5f;
 
         Rigidbody body = root.AddComponent<Rigidbody>();
         body.isKinematic = true;
