@@ -99,27 +99,64 @@ public sealed class LurkerEyeSequence : MonoBehaviour
     private void UpdateTouchFallback()
     {
         if (sequenceStarted) return;
-        NetworkApe local = NetworkApe.Local;
-        if (local == null) return;
 
-        // Physics callbacks are inconsistent across some Quest rig colliders.
-        // Poll the tracked head/hands and avatar root every frame as a backup.
-        if (IsTouching(local.head) || IsTouching(local.leftHand) ||
-            IsTouching(local.rightHand) || IsTouching(local.transform))
-        {
-            Debug.Log("[Gilla ARG] Lurker proximity detected; starting local Eye encounter.");
+        NetworkApe local = NetworkApe.Local;
+        NetworkBootstrap rig = NetworkBootstrap.Instance;
+
+        // Use the actual local XR rig as the primary proximity source. In Gilla,
+        // the NetworkApe's replicated head/hand references are not guaranteed to
+        // be populated on every client build, while NetworkBootstrap owns the
+        // locally tracked Quest transforms.
+        bool touchingRig =
+            (rig != null && (IsTouching(rig.head) || IsTouching(rig.leftHand) ||
+                             IsTouching(rig.rightHand))) ||
+            (local != null && (IsTouching(local.head) || IsTouching(local.leftHand) ||
+                               IsTouching(local.rightHand) || IsTouching(local.transform)));
+
+        if (!touchingRig) return;
+
+        Debug.Log("[Gilla ARG] Lurker body hitbox overlap detected; starting local Eye encounter.");
+        if (local != null)
             BeginSequence(local);
+        else
+            BeginSequenceFromRig(rig);
+    }
+
+    private void BeginSequenceFromRig(NetworkBootstrap rig)
+    {
+        if (sequenceStarted || rig == null) return;
+        sequenceStarted = true;
+
+        playerCamera = rig.head != null ? rig.head.GetComponentInChildren<Camera>(true) : null;
+        if (playerCamera == null) playerCamera = Camera.main;
+        if (playerCamera == null)
+        {
+            Camera[] cameras = FindObjectsByType<Camera>(FindObjectsSortMode.None);
+            for (int i = 0; i < cameras.Length; i++)
+                if (cameras[i] != null && cameras[i].isActiveAndEnabled)
+                {
+                    playerCamera = cameras[i];
+                    break;
+                }
         }
+
+        HideHierarchy(gameObject);
+        if (silenceAndHideOtherMonsters) HideAndSilenceMonsters();
+        if (disableAllNonPlayerLights) BlackoutLocalScene();
+        SpawnEyeBehindPlayer();
     }
 
     private bool IsTouching(Transform trackedPoint)
     {
         if (trackedPoint == null) return false;
+
+        // A little tolerance beyond the oversized collider makes this reliable
+        // even when the XR rig's tracked points sit just outside its surface.
         if (touchCollider == null)
-            return Vector3.Distance(trackedPoint.position, transform.position) <= 1.1f;
+            return Vector3.Distance(trackedPoint.position, transform.position) <= 5.0f;
 
         Vector3 closest = touchCollider.ClosestPoint(trackedPoint.position);
-        return (trackedPoint.position - closest).sqrMagnitude <= 0.16f;
+        return (trackedPoint.position - closest).sqrMagnitude <= 2.25f;
     }
 
     private void Update()
