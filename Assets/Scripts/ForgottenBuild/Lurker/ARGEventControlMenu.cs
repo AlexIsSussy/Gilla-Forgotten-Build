@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.XR;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Local ARG event control panel. Left-controller X opens/closes it.
@@ -10,6 +11,36 @@ using UnityEngine.XR;
 /// </summary>
 public sealed class ARGEventControlMenu : MonoBehaviour
 {
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void InstallMenuIndependently()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+        EnsureInstalled(SceneManager.GetActiveScene());
+    }
+
+    private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        EnsureInstalled(scene);
+    }
+
+    private static void EnsureInstalled(Scene scene)
+    {
+        if (!scene.IsValid()) return;
+        ARGEventControlMenu[] existing = FindObjectsByType<ARGEventControlMenu>(FindObjectsSortMode.None);
+        for (int i = 0; i < existing.Length; i++)
+            if (existing[i] != null) return;
+
+        GameObject host = new GameObject("ForgottenBuild_ARG_EventMenu_Controller");
+        SceneManager.MoveGameObjectToScene(host, scene);
+        host.AddComponent<ARGEventControlMenu>();
+        Debug.Log("[Gilla ARG] Controller event menu installed independently of the Lurker spawner.");
+    }
+
+    private void Awake()
+    {
+        Debug.Log("[Gilla ARG] Event menu controller is active. Press X on the LEFT controller to open it.");
+    }
     private const float StickDeadZone = 0.65f;
     private readonly string[] rows =
     {
@@ -40,8 +71,10 @@ public sealed class ARGEventControlMenu : MonoBehaviour
 
         bool xPressed = false;
         bool aPressed = false;
-        if (left.isValid) left.TryGetFeatureValue(CommonUsages.primaryButton, out xPressed);
-        if (right.isValid) right.TryGetFeatureValue(CommonUsages.primaryButton, out aPressed);
+        if (left.isValid)
+            left.TryGetFeatureValue(CommonUsages.primaryButton, out xPressed); // Quest left-controller X
+        if (right.isValid)
+            right.TryGetFeatureValue(CommonUsages.primaryButton, out aPressed); // Quest right-controller A
 
         if (xPressed && !previousX)
         {
@@ -134,8 +167,12 @@ public sealed class ARGEventControlMenu : MonoBehaviour
         GameObject textObject = new GameObject("MenuText");
         textObject.transform.SetParent(background.transform, false);
         panelText = textObject.AddComponent<Text>();
-        panelText.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        panelText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (panelText.font == null)
+            panelText.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
         panelText.fontSize = 31;
+        if (panelText.font == null)
+            Debug.LogError("[Gilla ARG] Event menu could not load Unity's built-in UI font.");
         panelText.alignment = TextAnchor.MiddleLeft;
         panelText.horizontalOverflow = HorizontalWrapMode.Wrap;
         panelText.verticalOverflow = VerticalWrapMode.Overflow;
