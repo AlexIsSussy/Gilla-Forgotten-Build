@@ -108,6 +108,19 @@ public sealed class LurkerEyeSequence : MonoBehaviour
         // be populated on every client build, while NetworkBootstrap owns the
         // locally tracked Quest transforms.
         Camera localCamera = Camera.main;
+        if (localCamera == null)
+        {
+            Camera[] activeCameras = FindObjectsByType<Camera>(FindObjectsSortMode.None);
+            for (int i = 0; i < activeCameras.Length; i++)
+            {
+                if (activeCameras[i] != null && activeCameras[i].isActiveAndEnabled)
+                {
+                    localCamera = activeCameras[i];
+                    break;
+                }
+            }
+        }
+
         bool touchingRig =
             (rig != null && (IsTouching(rig.head) || IsTouching(rig.leftHand) ||
                              IsTouching(rig.rightHand))) ||
@@ -120,8 +133,23 @@ public sealed class LurkerEyeSequence : MonoBehaviour
         Debug.Log("[Gilla ARG] Lurker body hitbox overlap detected; starting local Eye encounter.");
         if (local != null)
             BeginSequence(local);
-        else
+        else if (rig != null)
             BeginSequenceFromRig(rig);
+        else
+            BeginSequenceFromCamera(localCamera);
+    }
+
+    private void BeginSequenceFromCamera(Camera camera)
+    {
+        if (sequenceStarted || camera == null) return;
+        sequenceStarted = true;
+        playerCamera = camera;
+
+        Debug.Log("[Gilla ARG] Starting local Eye encounter from active Quest camera fallback.");
+        HideHierarchy(gameObject);
+        if (silenceAndHideOtherMonsters) HideAndSilenceMonsters();
+        if (disableAllNonPlayerLights) BlackoutLocalScene();
+        SpawnEyeBehindPlayer();
     }
 
     private void BeginSequenceFromRig(NetworkBootstrap rig)
@@ -285,6 +313,7 @@ public sealed class LurkerEyeSequence : MonoBehaviour
         Transform playerRoot = NetworkApe.Local != null ? NetworkApe.Local.transform : null;
         Transform trackedRigRoot = NetworkBootstrap.Instance != null
             ? NetworkBootstrap.Instance.transform : null;
+        Transform cameraRoot = playerCamera != null ? playerCamera.transform.root : null;
 
         for (int i = 0; i < lights.Length; i++)
         {
@@ -299,7 +328,10 @@ public sealed class LurkerEyeSequence : MonoBehaviour
             bool belongsToTrackedRig =
                 trackedRigRoot != null && (light.transform == trackedRigRoot ||
                     light.transform.IsChildOf(trackedRigRoot) || trackedRigRoot.IsChildOf(light.transform));
-            if (belongsToPlayer || belongsToTrackedRig)
+            bool belongsToCameraRig =
+                cameraRoot != null && (light.transform == cameraRoot ||
+                    light.transform.IsChildOf(cameraRoot) || cameraRoot.IsChildOf(light.transform));
+            if (belongsToPlayer || belongsToTrackedRig || belongsToCameraRig)
                 continue;
 
             disabledLights.Add(light);
