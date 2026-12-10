@@ -36,6 +36,7 @@ public sealed class LurkerEncounterInstaller : MonoBehaviour
         GameObject host = new GameObject(RootPrefix + "Installer");
         SceneManager.MoveGameObjectToScene(host, scene);
         host.AddComponent<LurkerEncounterInstaller>();
+        host.AddComponent<ARGEventControlMenu>();
     }
 
     private static Transform FindLobbyAnchor()
