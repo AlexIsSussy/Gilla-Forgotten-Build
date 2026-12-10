@@ -230,6 +230,42 @@ public sealed class LurkerEyeSequence : MonoBehaviour
             Destroy(eyeObject);
     }
 
+    /// <summary>Starts the full local blackout/monster-silence/Eye event from the Quest menu.</summary>
+    public bool ActivateFromMenu()
+    {
+        if (sequenceStarted) return false;
+
+        NetworkApe local = NetworkApe.Local;
+        NetworkBootstrap rig = NetworkBootstrap.Instance;
+        Camera camera = null;
+
+        if (rig != null && rig.head != null)
+            camera = rig.head.GetComponentInChildren<Camera>(true);
+        if (camera == null && local != null && local.head != null)
+            camera = local.head.GetComponentInChildren<Camera>(true);
+        if (camera == null) camera = Camera.main;
+        if (camera == null)
+        {
+            Camera[] cameras = FindObjectsByType<Camera>(FindObjectsSortMode.None);
+            for (int i = 0; i < cameras.Length; i++)
+                if (cameras[i] != null && cameras[i].isActiveAndEnabled)
+                {
+                    camera = cameras[i];
+                    break;
+                }
+        }
+
+        if (camera == null)
+        {
+            Debug.LogWarning("[Gilla ARG] Event menu could not find the local Quest camera.");
+            return false;
+        }
+
+        Debug.Log("[Gilla ARG] Event menu manually activated the full Eye encounter.");
+        BeginSequenceFromCamera(camera);
+        return sequenceStarted;
+    }
+
     private void BeginSequence(NetworkApe localPlayer)
     {
         sequenceStarted = true;
