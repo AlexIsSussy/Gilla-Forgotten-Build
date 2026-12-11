@@ -198,15 +198,25 @@ public sealed class LurkerEncounterInstaller : MonoBehaviour
         {
             Renderer renderer = renderers[i];
             if (renderer == null) continue;
-            Material[] materials = renderer.materials;
-            for (int m = 0; m < materials.Length; m++)
+            // Never tint a material asset or a material shared with the real
+            // player's avatar. Make private material instances for this Lurker
+            // clone first, then darken only those instances.
+            Material[] sourceMaterials = renderer.sharedMaterials;
+            Material[] lurkerMaterials = new Material[sourceMaterials.Length];
+            for (int m = 0; m < sourceMaterials.Length; m++)
             {
-                Material material = materials[m];
-                if (material == null) continue;
+                Material sourceMaterial = sourceMaterials[m];
+                if (sourceMaterial == null) continue;
+
+                Material material = new Material(sourceMaterial);
+                material.name = sourceMaterial.name + "_LurkerOnly";
+                lurkerMaterials[m] = material;
+
                 if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", Color.black);
                 if (material.HasProperty("_Color")) material.SetColor("_Color", Color.black);
                 if (material.HasProperty("_EmissionColor")) material.SetColor("_EmissionColor", Color.black);
             }
+            renderer.sharedMaterials = lurkerMaterials;
         }
 
         Transform[] bones = visual.GetComponentsInChildren<Transform>(true);
