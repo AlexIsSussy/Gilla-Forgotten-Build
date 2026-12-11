@@ -154,10 +154,6 @@ public sealed class LurkerEyeSequence : MonoBehaviour
         // the sequence has been launched. This guarantees its avatar and trigger
         // disappear together without despawning or changing any Fusion object.
         gameObject.SetActive(false);
-        // The Lurker is a local-only decoy, so deactivate its entire root after
-        // the sequence has been launched. This guarantees its avatar and trigger
-        // disappear together without despawning or changing any Fusion object.
-        gameObject.SetActive(false);
     }
 
     private void BeginSequenceFromRig(NetworkBootstrap rig)
@@ -182,6 +178,7 @@ public sealed class LurkerEyeSequence : MonoBehaviour
         if (silenceAndHideOtherMonsters) HideAndSilenceMonsters();
         if (disableAllNonPlayerLights) BlackoutLocalScene();
         SpawnEyeBehindPlayer();
+        gameObject.SetActive(false);
     }
 
     private bool IsTouching(Transform trackedPoint)
