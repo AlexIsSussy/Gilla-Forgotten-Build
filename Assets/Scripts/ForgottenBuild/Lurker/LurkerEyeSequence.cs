@@ -150,6 +150,14 @@ public sealed class LurkerEyeSequence : MonoBehaviour
         if (silenceAndHideOtherMonsters) HideAndSilenceMonsters();
         if (disableAllNonPlayerLights) BlackoutLocalScene();
         SpawnEyeBehindPlayer();
+        // The Lurker is a local-only decoy, so deactivate its entire root after
+        // the sequence has been launched. This guarantees its avatar and trigger
+        // disappear together without despawning or changing any Fusion object.
+        gameObject.SetActive(false);
+        // The Lurker is a local-only decoy, so deactivate its entire root after
+        // the sequence has been launched. This guarantees its avatar and trigger
+        // disappear together without despawning or changing any Fusion object.
+        gameObject.SetActive(false);
     }
 
     private void BeginSequenceFromRig(NetworkBootstrap rig)
@@ -286,7 +294,8 @@ public sealed class LurkerEyeSequence : MonoBehaviour
         if (playerCamera == null)
             Debug.LogWarning("[Gilla ARG] No active camera found for THE EYE; encounter will still blackout and silence monsters.");
 
-        // Hide the Lurker locally; do not destroy or despawn its network object.
+        // This is a locally-created decoy, not a Fusion network object.
+        // Deactivate the whole root after all encounter effects have been applied.
         HideHierarchy(gameObject);
 
         if (silenceAndHideOtherMonsters)
@@ -296,6 +305,7 @@ public sealed class LurkerEyeSequence : MonoBehaviour
             BlackoutLocalScene();
 
         SpawnEyeBehindPlayer();
+        gameObject.SetActive(false);
     }
 
     private void HideAndSilenceMonsters()
@@ -316,6 +326,10 @@ public sealed class LurkerEyeSequence : MonoBehaviour
             HideHierarchy(monster.gameObject);
         }
 
+        // Silence scene-level monster/ambience sources too. Some Gilla movement
+        // loops are hosted by audio objects outside the MonsterNet hierarchy.
+        SilenceAllNonPlayerAudio();
+
         // Also hide every other locally-instantiated Lurker decoy.
         LurkerEyeSequence[] lurkers = FindObjectsByType<LurkerEyeSequence>(FindObjectsSortMode.None);
         for (int i = 0; i < lurkers.Length; i++)
@@ -323,6 +337,36 @@ public sealed class LurkerEyeSequence : MonoBehaviour
             LurkerEyeSequence lurker = lurkers[i];
             if (lurker == null || lurker == this) continue;
             HideHierarchy(lurker.gameObject);
+            lurker.gameObject.SetActive(false);
+        }
+    }
+
+    private void SilenceAllNonPlayerAudio()
+    {
+        Transform playerRoot = NetworkApe.Local != null ? NetworkApe.Local.transform : null;
+        Transform trackedRigRoot = NetworkBootstrap.Instance != null
+            ? NetworkBootstrap.Instance.transform : null;
+        Transform cameraRoot = playerCamera != null ? playerCamera.transform.root : null;
+
+        AudioSource[] sources = FindObjectsByType<AudioSource>(FindObjectsSortMode.None);
+        for (int i = 0; i < sources.Length; i++)
+        {
+            AudioSource source = sources[i];
+            if (source == null || (eyeObject != null && source.transform.IsChildOf(eyeObject.transform)))
+                continue;
+
+            Transform sourceTransform = source.transform;
+            bool belongsToPlayer =
+                playerRoot != null && (sourceTransform == playerRoot || sourceTransform.IsChildOf(playerRoot));
+            bool belongsToTrackedRig =
+                trackedRigRoot != null && (sourceTransform == trackedRigRoot || sourceTransform.IsChildOf(trackedRigRoot));
+            bool belongsToCameraRig =
+                cameraRoot != null && (sourceTransform == cameraRoot || sourceTransform.IsChildOf(cameraRoot));
+            if (belongsToPlayer || belongsToTrackedRig || belongsToCameraRig)
+                continue;
+
+            source.Stop();
+            source.mute = true;
         }
     }
 
