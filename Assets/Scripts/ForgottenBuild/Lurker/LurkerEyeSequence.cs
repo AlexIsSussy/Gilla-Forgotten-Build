@@ -366,17 +366,17 @@ public sealed class LurkerEyeSequence : MonoBehaviour
             Light light = lights[i];
             if (light == null) continue;
 
-            // Preserve the flashlight under either the local NetworkApe or the
-            // actual local Quest rig, depending on which path identified the player.
+            // Keep only lights that are actually attached to the local player's rig
+            // (normally the flashlight). Do not preserve the whole camera hierarchy.
             bool belongsToPlayer =
                 playerRoot != null && (light.transform == playerRoot ||
-                    light.transform.IsChildOf(playerRoot) || playerRoot.IsChildOf(light.transform));
+                    light.transform.IsChildOf(playerRoot));
             bool belongsToTrackedRig =
                 trackedRigRoot != null && (light.transform == trackedRigRoot ||
-                    light.transform.IsChildOf(trackedRigRoot) || trackedRigRoot.IsChildOf(light.transform));
+                    light.transform.IsChildOf(trackedRigRoot));
             bool belongsToCameraRig =
                 cameraRoot != null && (light.transform == cameraRoot ||
-                    light.transform.IsChildOf(cameraRoot) || cameraRoot.IsChildOf(light.transform));
+                    light.transform.IsChildOf(cameraRoot));
             if (belongsToPlayer || belongsToTrackedRig || belongsToCameraRig)
                 continue;
 
@@ -385,8 +385,35 @@ public sealed class LurkerEyeSequence : MonoBehaviour
             light.enabled = false;
         }
 
+        // Remove baked illumination and all ambient/reflection contribution.
+        // Disabling real-time Lights alone leaves lightmaps and environment light
+        // illuminating the lobby, which is why the previous blackout looked dim
+        // rather than completely dark.
+        LightmapSettings.lightmaps = new LightmapData[0];
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight = Color.black;
         RenderSettings.ambientIntensity = 0f;
         RenderSettings.reflectionIntensity = 0f;
+        RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
+        RenderSettings.customReflection = null;
+        RenderSettings.skybox = null;
+
+        // Ensure the headset cameras do not keep drawing a bright skybox behind
+        // the scene. The player's flashlight remains available as a rig light.
+        Camera[] cameras = FindObjectsByType<Camera>(FindObjectsSortMode.None);
+        for (int i = 0; i < cameras.Length; i++)
+        {
+            Camera camera = cameras[i];
+            if (camera == null) continue;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Color.black;
+        }
+
+        // Reflection probes can contribute baked or realtime reflections even
+        // after scene lights have been switched off.
+        ReflectionProbe[] probes = FindObjectsByType<ReflectionProbe>(FindObjectsSortMode.None);
+        for (int i = 0; i < probes.Length; i++)
+            if (probes[i] != null) probes[i].enabled = false;
     }
 
     private void SpawnEyeBehindPlayer()
