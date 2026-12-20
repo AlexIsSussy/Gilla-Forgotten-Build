@@ -13,7 +13,7 @@ PlayerSettings:
   useOnDemandResources: 0
   accelerometerFrequency: 60
   companyName: DefaultCompany
-  productName: Gilla Redux
+  productName: GILLA.FREE.APK
   defaultCursor: {fileID: 0}
   cursorHotspot: {x: 0, y: 0}
   m_SplashScreenBackgroundColor: {r: 0.12156863, g: 0.12156863, b: 0.1254902, a: 1}
@@ -813,7 +813,7 @@ PlayerSettings:
   cloudProjectId: 1f770d69-5747-424b-977a-666956617418
   framebufferDepthMemorylessMode: 0
   qualitySettingsNames: []
-  projectName: Gilla Redux
+  projectName: GILLA.FREE.APK
   organizationId: gorillatagcreator69
   cloudEnabled: 0
   legacyClampBlendShapeWeights: 0
