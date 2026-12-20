@@ -214,7 +214,7 @@ public sealed class GillaQuestLobbyMenu : MonoBehaviour
         for (int i = 0; i < NetworkApe.All.Count; i++)
         {
             NetworkApe ape = NetworkApe.All[i];
-            if (ape == null || !ape.Live) continue;
+            if (ape == null) continue;
             string playerName = ape.PlayerName;
             if (string.IsNullOrEmpty(playerName)) playerName = "PLAYER " + ape.PlayerId;
             names.Add("• " + playerName);
