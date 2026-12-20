@@ -255,6 +255,68 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
 
         CreateBlock(root, "Safe Lobby Light Fixture", spawn + new Vector3(0f, height - 0.16f, 0f),
             new Vector3(1.5f, 0.07f, 0.28f), lampMat);
+
+        // Industrial safe-room dressing. Keep the center and doorway clear for spawning.
+        var darkMetal = MakeMaterial("Lobby Dark Metal", new Color(0.12f, 0.15f, 0.15f));
+        var wornMetal = MakeMaterial("Lobby Worn Metal", new Color(0.34f, 0.37f, 0.35f));
+        var warningYellow = MakeMaterial("Lobby Warning Yellow", new Color(0.78f, 0.56f, 0.12f));
+        var mutedRed = MakeMaterial("Lobby Warning Red", new Color(0.48f, 0.12f, 0.09f));
+        var paper = MakeMaterial("Lobby Notice Paper", new Color(0.72f, 0.70f, 0.60f));
+
+        // Wall-mounted equipment cabinet on the rear wall.
+        Vector3 cabinet = spawn + new Vector3(-3.7f, 1.05f, -4.55f);
+        CreateBlock(root, "Safe Room Equipment Cabinet", cabinet,
+            new Vector3(1.45f, 2.1f, 0.62f), darkMetal);
+        CreateBlock(root, "Cabinet Door", cabinet + Vector3.forward * 0.33f,
+            new Vector3(1.28f, 1.88f, 0.045f), wornMetal);
+        CreateBlock(root, "Cabinet Handle", cabinet + new Vector3(0.48f, 0f, 0.38f),
+            new Vector3(0.06f, 0.42f, 0.05f), warningYellow);
+        CreateWorldLabel(root, "Cabinet Label", "SUPPLIES", cabinet + new Vector3(0f, 0.72f, 0.37f), 0.13f);
+
+        // Simple bench against the opposite rear corner.
+        Vector3 bench = spawn + new Vector3(3.45f, 0.55f, -3.65f);
+        CreateBlock(root, "Lobby Bench Seat", bench,
+            new Vector3(2.5f, 0.18f, 0.72f), wornMetal);
+        CreateBlock(root, "Lobby Bench Back", bench + new Vector3(0f, 0.58f, -0.27f),
+            new Vector3(2.5f, 0.9f, 0.14f), darkMetal);
+        for (int leg = -1; leg <= 1; leg += 2)
+            CreateBlock(root, "Lobby Bench Leg", bench + new Vector3(leg * 0.92f, -0.31f, 0f),
+                new Vector3(0.12f, 0.62f, 0.58f), darkMetal);
+
+        // Wall notice and warning panels.
+        Vector3 notice = spawn + new Vector3(-1.8f, 1.95f, -4.82f);
+        CreateBlock(root, "Safe Room Notice Board", notice,
+            new Vector3(2.15f, 1.15f, 0.09f), darkMetal);
+        CreateBlock(root, "Safe Room Notice Sheet", notice + Vector3.forward * 0.06f,
+            new Vector3(1.85f, 0.88f, 0.035f), paper);
+        CreateWorldLabel(root, "Notice Header", "NOTICE", notice + new Vector3(0f, 0.28f, 0.09f), 0.17f);
+        CreateWorldLabel(root, "Notice Text", "STAY TOGETHER", notice + new Vector3(0f, -0.12f, 0.09f), 0.10f);
+
+        // Exposed utility pipes running high along both side walls.
+        for (int side = -1; side <= 1; side += 2)
+        {
+            CreateBlock(root, "Lobby Utility Pipe", spawn + new Vector3(side * 5.55f, 2.95f, 0f),
+                new Vector3(0.13f, 0.13f, 8.8f), wornMetal);
+            for (int z = -3; z <= 3; z += 3)
+                CreateBlock(root, "Pipe Wall Bracket", spawn + new Vector3(side * 5.55f, 2.78f, z),
+                    new Vector3(0.24f, 0.32f, 0.18f), darkMetal);
+        }
+
+        // Yellow/black-style threshold markers before the entrance, away from the spawn point.
+        for (int stripe = -2; stripe <= 2; stripe++)
+        {
+            CreateBlock(root, "Entrance Floor Warning Stripe",
+                spawn + new Vector3(stripe * 0.62f, 0.012f, 3.75f),
+                new Vector3(0.28f, 0.025f, 0.72f), stripe % 2 == 0 ? warningYellow : darkMetal);
+        }
+
+        // Small red emergency indicator beside the entrance.
+        Vector3 alarm = spawn + new Vector3(5.55f, 2.25f, 3.4f);
+        CreateBlock(root, "Emergency Alarm Housing", alarm,
+            new Vector3(0.34f, 0.42f, 0.18f), darkMetal);
+        CreateBlock(root, "Emergency Alarm Lens", alarm + Vector3.forward * 0.11f,
+            new Vector3(0.22f, 0.25f, 0.06f), mutedRed);
+        CreateWorldLabel(root, "Alarm Label", "ALARM", alarm + new Vector3(-0.55f, -0.32f, 0.12f), 0.10f);
     }
 
     private static void CreateWorldLabel(Transform parent, string objectName, string text, Vector3 position, float characterSize)
