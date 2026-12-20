@@ -570,7 +570,8 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
 
         Vector2Int target = entranceCell;
         Vector3 playerOffset = player.position - mazeOrigin;
-        if (playerOffset.x >= 0f && playerOffset.z >= 0f &&
+        float entranceDepth = (entranceCell.y + 0.5f) * CellSize;
+        if (playerOffset.x >= 0f && playerOffset.z >= entranceDepth &&
             playerOffset.x < MazeSize * CellSize && playerOffset.z < MazeSize * CellSize)
         {
             target = new Vector2Int(
