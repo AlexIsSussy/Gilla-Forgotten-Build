@@ -106,10 +106,16 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
         var ceilingMat = MakeMaterial("Maze Ceiling", new Color(0.16f, 0.17f, 0.16f));
         var lampMat = MakeMaterial("Maze Fluorescent", new Color(0.62f, 0.68f, 0.58f), null, true);
 
+        // Keep the original player spawn inside a dedicated safe lobby.
+        // The maze begins beyond the lobby and connects through one corridor.
+        BuildSafeLobby(root.transform, playerPosition, concrete, floorMat, ceilingMat, lampMat);
+
+        const float MazeOffset = 16f;
+        var mazeCenter = playerPosition + Vector3.forward * MazeOffset;
         var origin = new Vector3(
-            playerPosition.x - (Size / 2) * Cell - Cell * 0.5f,
+            mazeCenter.x - (Size / 2) * Cell - Cell * 0.5f,
             playerPosition.y,
-            playerPosition.z - (Size / 2) * Cell - Cell * 0.5f);
+            mazeCenter.z - (Size / 2) * Cell - Cell * 0.5f);
 
         var visited = new bool[Size, Size];
         var openings = new bool[Size, Size, 4];
@@ -141,6 +147,9 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
             visited[nextX, nextZ] = true;
             stack.Push(new Vector2Int(nextX, nextZ));
         }
+
+        // Guarantee a doorway from the entrance corridor into the maze.
+        openings[start.x, start.y, 2] = true;
 
         CreateBlock(root.transform, "Concrete Floor",
             origin + new Vector3(Size * Cell * 0.5f, -0.16f, Size * Cell * 0.5f),
@@ -188,6 +197,79 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
             light.range = 8.5f;
             light.shadows = LightShadows.None;
         }
+    }
+
+    private static void BuildSafeLobby(Transform root, Vector3 spawn, Material wallMat, Material floorMat, Material ceilingMat, Material lampMat)
+    {
+        const float width = 12f;
+        const float depth = 10f;
+        const float height = WallHeight;
+        const float thickness = WallThickness;
+        const float doorway = 3.8f;
+
+        // Floor and ceiling surround the existing player spawn.
+        CreateBlock(root, "Safe Lobby Floor", spawn + Vector3.down * 0.16f,
+            new Vector3(width, 0.32f, depth), floorMat);
+        CreateBlock(root, "Safe Lobby Ceiling", spawn + Vector3.up * (height + 0.18f),
+            new Vector3(width, 0.28f, depth), ceilingMat);
+
+        // Side walls and rear wall.
+        CreateBlock(root, "Safe Lobby Left Wall", spawn + Vector3.left * (width * 0.5f) + Vector3.up * (height * 0.5f),
+            new Vector3(thickness, height, depth), wallMat);
+        CreateBlock(root, "Safe Lobby Right Wall", spawn + Vector3.right * (width * 0.5f) + Vector3.up * (height * 0.5f),
+            new Vector3(thickness, height, depth), wallMat);
+        CreateBlock(root, "Safe Lobby Rear Wall", spawn + Vector3.back * (depth * 0.5f) + Vector3.up * (height * 0.5f),
+            new Vector3(width, height, thickness), wallMat);
+
+        // Front wall has a wide central opening into the entrance hallway.
+        float sideWidth = (width - doorway) * 0.5f;
+        Vector3 frontCenter = spawn + Vector3.forward * (depth * 0.5f) + Vector3.up * (height * 0.5f);
+        CreateBlock(root, "Safe Lobby Front Left", frontCenter + Vector3.left * ((doorway + sideWidth) * 0.5f),
+            new Vector3(sideWidth, height, thickness), wallMat);
+        CreateBlock(root, "Safe Lobby Front Right", frontCenter + Vector3.right * ((doorway + sideWidth) * 0.5f),
+            new Vector3(sideWidth, height, thickness), wallMat);
+
+        // Hallway leads from the lobby doorway to the south opening of the maze's center cell.
+        float hallStart = depth * 0.5f;
+        float hallEnd = 13.9f;
+        float hallLength = hallEnd - hallStart;
+        float hallCenter = (hallStart + hallEnd) * 0.5f;
+        CreateBlock(root, "Maze Entrance Hall Left", spawn + new Vector3(-doorway * 0.5f, height * 0.5f, hallCenter),
+            new Vector3(thickness, height, hallLength), wallMat);
+        CreateBlock(root, "Maze Entrance Hall Right", spawn + new Vector3(doorway * 0.5f, height * 0.5f, hallCenter),
+            new Vector3(thickness, height, hallLength), wallMat);
+
+        // Simple readable signs; no Canvas or extra UI dependencies.
+        CreateWorldLabel(root, "SAFE ZONE Sign", "SAFE ZONE", spawn + new Vector3(0f, 2.35f, -4.75f), 0.42f);
+        CreateWorldLabel(root, "MAZE ENTRANCE Sign", "MAZE ENTRANCE", spawn + new Vector3(0f, 2.35f, 4.65f), 0.30f);
+
+        var lobbyLightObject = new GameObject("Safe Lobby Light");
+        lobbyLightObject.transform.SetParent(root, false);
+        lobbyLightObject.transform.position = spawn + new Vector3(0f, height - 0.35f, 0f);
+        var lobbyLight = lobbyLightObject.AddComponent<Light>();
+        lobbyLight.type = LightType.Point;
+        lobbyLight.color = new Color(0.88f, 0.91f, 1f);
+        lobbyLight.intensity = 1.6f;
+        lobbyLight.range = 13f;
+        lobbyLight.shadows = LightShadows.None;
+
+        CreateBlock(root, "Safe Lobby Light Fixture", spawn + new Vector3(0f, height - 0.16f, 0f),
+            new Vector3(1.5f, 0.07f, 0.28f), lampMat);
+    }
+
+    private static void CreateWorldLabel(Transform parent, string objectName, string text, Vector3 position, float characterSize)
+    {
+        var label = new GameObject(objectName);
+        label.transform.SetParent(parent, false);
+        label.transform.position = position;
+        label.transform.rotation = Quaternion.identity;
+        var mesh = label.AddComponent<TextMesh>();
+        mesh.text = text;
+        mesh.anchor = TextAnchor.MiddleCenter;
+        mesh.alignment = TextAlignment.Center;
+        mesh.characterSize = characterSize;
+        mesh.fontSize = 64;
+        mesh.color = Color.white;
     }
 
     private static Texture2D CreateConcreteTexture()
