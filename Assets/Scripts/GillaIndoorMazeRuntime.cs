@@ -88,12 +88,13 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
                 sceneObject.SetActive(false);
         }
 
-        BuildMaze(player.transform.position);
+        BuildMaze(player.transform);
         Debug.Log("[Gilla Maze] Original map hidden; generated textured concrete maze created.");
     }
 
-    private static void BuildMaze(Vector3 playerPosition)
+    private static void BuildMaze(Transform playerTransform)
     {
+        Vector3 playerPosition = playerTransform.position;
         var root = new GameObject("Gilla_IndoorMaze_Generated");
         root.transform.position = Vector3.zero;
 
@@ -197,6 +198,12 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
             light.range = 8.5f;
             light.shadows = LightShadows.None;
         }
+
+        // A local analog-horror stalker navigates the same carved passages as the player.
+        var monsterObject = new GameObject("Gilla_Analog_Broadcast_Monster");
+        monsterObject.transform.SetParent(root.transform, true);
+        var monster = monsterObject.AddComponent<GillaAnalogBroadcastMonster>();
+        monster.Initialize(playerTransform, origin, openings, start);
     }
 
     private static void BuildSafeLobby(Transform root, Vector3 spawn, Material wallMat, Material floorMat, Material ceilingMat, Material lampMat)
@@ -404,5 +411,216 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
         renderer.sharedMaterial = material;
         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         renderer.receiveShadows = false;
+    }
+}
+
+/// <summary>
+/// Lightweight corridor-aware horror creature. It uses the maze's generated
+/// openings for pathfinding, so it never needs a baked NavMesh.
+/// </summary>
+public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
+{
+    private const int MazeSize = 15;
+    private const float CellSize = 4.2f;
+    private Transform player;
+    private Vector3 mazeOrigin;
+    private bool[,,] passages;
+    private Vector2Int entranceCell;
+    private Vector2Int currentCell;
+    private Vector3 floorPosition;
+    private float repathTimer;
+    private readonly System.Collections.Generic.List<Vector2Int> route =
+        new System.Collections.Generic.List<Vector2Int>();
+    private int routeIndex = 1;
+    private Material bodyMaterial;
+    private Material eyeMaterial;
+
+    public void Initialize(Transform playerTransform, Vector3 origin, bool[,,] openings, Vector2Int startCell)
+    {
+        player = playerTransform;
+        mazeOrigin = origin;
+        passages = openings;
+        entranceCell = startCell;
+        currentCell = new Vector2Int(startCell.x, Mathf.Min(MazeSize - 1, startCell.y + 4));
+        floorPosition = new Vector3(0f, player.position.y, 0f);
+
+        transform.position = CellCenter(currentCell);
+        transform.rotation = Quaternion.LookRotation((player.position - transform.position).normalized);
+
+        bodyMaterial = CreateMaterial("Broadcast Entity - Light Absorbing", new Color(0.008f, 0.009f, 0.012f));
+        eyeMaterial = CreateMaterial("Broadcast Entity - Signal Eyes", new Color(0.92f, 0.94f, 0.86f), true);
+        var mouthMaterial = CreateMaterial("Broadcast Entity - Mouth", new Color(0.16f, 0.015f, 0.02f));
+
+        // Tall, unnaturally narrow silhouette.
+        Part(PrimitiveType.Capsule, "Long Torso", new Vector3(0f, 1.55f, 0f),
+            new Vector3(0.38f, 1.08f, 0.30f), bodyMaterial);
+        Part(PrimitiveType.Cylinder, "Stretched Neck", new Vector3(0f, 2.35f, 0f),
+            new Vector3(0.12f, 0.48f, 0.12f), bodyMaterial);
+        Part(PrimitiveType.Sphere, "Blank Oval Head", new Vector3(0f, 2.92f, 0f),
+            new Vector3(0.43f, 0.66f, 0.34f), bodyMaterial);
+
+        // Three pinprick eyes give it a damaged broadcast / tracking-camera look.
+        Part(PrimitiveType.Sphere, "Left Signal Eye", new Vector3(-0.13f, 2.98f, 0.295f),
+            new Vector3(0.065f, 0.075f, 0.035f), eyeMaterial);
+        Part(PrimitiveType.Sphere, "Center Signal Eye", new Vector3(0.015f, 3.02f, 0.31f),
+            new Vector3(0.045f, 0.055f, 0.03f), eyeMaterial);
+        Part(PrimitiveType.Sphere, "Right Signal Eye", new Vector3(0.16f, 2.96f, 0.29f),
+            new Vector3(0.06f, 0.07f, 0.035f), eyeMaterial);
+        Part(PrimitiveType.Cube, "Thin Signal Mouth", new Vector3(0.02f, 2.72f, 0.305f),
+            new Vector3(0.22f, 0.025f, 0.018f), mouthMaterial);
+
+        // Arms hang almost to the knees; legs are deliberately too thin.
+        Limb("Left Hanging Arm", new Vector3(-0.22f, 2.05f, 0f), new Vector3(-0.48f, 0.45f, 0.02f), 0.095f);
+        Limb("Right Hanging Arm", new Vector3(0.22f, 2.05f, 0f), new Vector3(0.48f, 0.45f, -0.02f), 0.095f);
+        Limb("Left Leg", new Vector3(-0.12f, 0.95f, 0f), new Vector3(-0.16f, 0.08f, 0.02f), 0.085f);
+        Limb("Right Leg", new Vector3(0.12f, 0.95f, 0f), new Vector3(0.16f, 0.08f, -0.02f), 0.085f);
+
+        // Disable decorative colliders; the creature is a visual stalker for this first pass.
+        foreach (Collider collider in GetComponentsInChildren<Collider>())
+            collider.enabled = false;
+
+        RebuildRoute();
+    }
+
+    private GameObject Part(PrimitiveType type, string partName, Vector3 localPosition, Vector3 scale, Material material)
+    {
+        var part = GameObject.CreatePrimitive(type);
+        part.name = partName;
+        part.transform.SetParent(transform, false);
+        part.transform.localPosition = localPosition;
+        part.transform.localScale = scale;
+        var renderer = part.GetComponent<Renderer>();
+        renderer.sharedMaterial = material;
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+        return part;
+    }
+
+    private void Limb(string partName, Vector3 from, Vector3 to, float radius)
+    {
+        Vector3 direction = to - from;
+        var limb = Part(PrimitiveType.Cylinder, partName, (from + to) * 0.5f,
+            new Vector3(radius * 2f, direction.magnitude * 0.5f, radius * 2f), bodyMaterial);
+        limb.transform.localRotation = Quaternion.FromToRotation(Vector3.up, direction.normalized);
+    }
+
+    private Material CreateMaterial(string materialName, Color color, bool glow = false)
+    {
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null) shader = Shader.Find("Standard");
+        var material = new Material(shader) { name = materialName };
+        if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
+        if (material.HasProperty("_Color")) material.SetColor("_Color", color);
+        if (glow && material.HasProperty("_EmissionColor"))
+        {
+            material.EnableKeyword("_EMISSION");
+            material.SetColor("_EmissionColor", color * 2.8f);
+        }
+        return material;
+    }
+
+    private Vector3 CellCenter(Vector2Int cell)
+    {
+        return mazeOrigin + new Vector3((cell.x + 0.5f) * CellSize, floorPosition.y, (cell.y + 0.5f) * CellSize);
+    }
+
+    private void Update()
+    {
+        if (player == null || passages == null) return;
+
+        repathTimer -= Time.deltaTime;
+        if (repathTimer <= 0f)
+        {
+            RebuildRoute();
+            repathTimer = 0.85f;
+        }
+
+        Vector3 toPlayer = player.position - transform.position;
+        toPlayer.y = 0f;
+        if (toPlayer.sqrMagnitude < 18f)
+        {
+            if (toPlayer.sqrMagnitude > 0.01f)
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(toPlayer), Time.deltaTime * 3f);
+            return;
+        }
+
+        if (routeIndex < route.Count)
+        {
+            Vector3 destination = CellCenter(route[routeIndex]);
+            Vector3 delta = destination - transform.position;
+            delta.y = 0f;
+            if (delta.magnitude < 0.12f)
+            {
+                currentCell = route[routeIndex];
+                routeIndex++;
+            }
+            else
+            {
+                Vector3 direction = delta.normalized;
+                transform.position += direction * (1.65f * Time.deltaTime);
+                if (direction.sqrMagnitude > 0.01f)
+                    transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(direction), Time.deltaTime * 2.5f);
+            }
+        }
+    }
+
+    private void RebuildRoute()
+    {
+        if (player == null) return;
+
+        Vector2Int target = entranceCell;
+        Vector3 playerOffset = player.position - mazeOrigin;
+        if (playerOffset.x >= 0f && playerOffset.z >= 0f &&
+            playerOffset.x < MazeSize * CellSize && playerOffset.z < MazeSize * CellSize)
+        {
+            target = new Vector2Int(
+                Mathf.Clamp(Mathf.FloorToInt(playerOffset.x / CellSize), 0, MazeSize - 1),
+                Mathf.Clamp(Mathf.FloorToInt(playerOffset.z / CellSize), 0, MazeSize - 1));
+        }
+
+        Vector2Int nearest = currentCell;
+        Vector3 currentCenter = CellCenter(currentCell);
+        Vector3 offset = transform.position - currentCenter;
+        if (offset.magnitude > 2.2f)
+            nearest = currentCell;
+
+        var queue = new System.Collections.Generic.Queue<Vector2Int>();
+        var visited = new bool[MazeSize, MazeSize];
+        var previous = new Vector2Int[MazeSize, MazeSize];
+        queue.Enqueue(nearest);
+        visited[nearest.x, nearest.y] = true;
+        int[] dx = { 0, 1, 0, -1 };
+        int[] dz = { 1, 0, -1, 0 };
+
+        while (queue.Count > 0)
+        {
+            Vector2Int cell = queue.Dequeue();
+            if (cell == target) break;
+            for (int direction = 0; direction < 4; direction++)
+            {
+                int nx = cell.x + dx[direction];
+                int nz = cell.y + dz[direction];
+                if (nx < 0 || nx >= MazeSize || nz < 0 || nz >= MazeSize ||
+                    visited[nx, nz] || !passages[cell.x, cell.y, direction]) continue;
+                visited[nx, nz] = true;
+                previous[nx, nz] = cell;
+                queue.Enqueue(new Vector2Int(nx, nz));
+            }
+        }
+
+        route.Clear();
+        routeIndex = 1;
+        if (!visited[target.x, target.y]) return;
+        var reverse = new System.Collections.Generic.List<Vector2Int>();
+        Vector2Int cursor = target;
+        reverse.Add(cursor);
+        while (cursor != nearest)
+        {
+            cursor = previous[cursor.x, cursor.y];
+            reverse.Add(cursor);
+        }
+        reverse.Reverse();
+        route.AddRange(reverse);
+        if (route.Count > 0) currentCell = route[0];
     }
 }
