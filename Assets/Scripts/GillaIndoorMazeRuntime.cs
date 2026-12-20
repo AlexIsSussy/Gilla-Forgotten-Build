@@ -2,11 +2,11 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-/// <summary>
+///
 /// Replaces the original Gilla_NewBase environment with a lightweight,
 /// deterministic indoor concrete maze at runtime. Player/network objects are
 /// left untouched; the maze is centered on the scene's existing Player spawn.
-/// </summary>
+///
 public sealed class GillaIndoorMazeRuntime : MonoBehaviour
 {
     private const int Size = 15;
@@ -34,7 +34,6 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
 
     private IEnumerator Start()
     {
-        // Allow the original scene objects and local player rig to initialize.
         yield return null;
         yield return null;
 
@@ -49,47 +48,16 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
             yield break;
         }
 
-        // Hide the old world and monster container. Keep Player, Network,
-        // and unrelated core game systems active.
         string[] oldWorldRoots =
         {
-            "Gilla_NewBase",
-            "Places",
-            "Ambience",
-            "Mirror",
-            "ModeBoardFit",
-            "BoardFit",
-            "ShopFit",
-            "RecyclerFit",
-            "DiscordStandFit",
-            "BuddyApe",
-            "HaloFit",
-            "Crate",
-            "Atmosphere",
-            "LightProbes",
-            "NewBaseDevices",
-            "Monsters",
-            "ModMenu",
-            "ModMenuCanvas",
-            "ModMenuRoot",
-            "Cosmetics",
-            "CosmeticStand",
-            "PlayerCosmetics",
-            "Props",
-            "Decorations",
-            "EnvironmentProps",
-            "LobbyProps",
-            "MapProps",
-            "Furniture",
-            "SpawnDecor",
-            "Shop",
-            "ShopRoot",
-            "Boards",
-            "Signs",
-            "Portals",
-            "Teleports",
-            "Vehicles",
-            "NPCs"
+            "Gilla_NewBase", "Places", "Ambience", "Mirror", "ModeBoardFit",
+            "BoardFit", "ShopFit", "RecyclerFit", "DiscordStandFit", "BuddyApe",
+            "HaloFit", "Crate", "Atmosphere", "LightProbes", "NewBaseDevices",
+            "Monsters", "ModMenu", "ModMenuCanvas", "ModMenuRoot", "Cosmetics",
+            "CosmeticStand", "PlayerCosmetics", "Props", "Decorations",
+            "EnvironmentProps", "LobbyProps", "MapProps", "Furniture",
+            "SpawnDecor", "Shop", "ShopRoot", "Boards", "Signs", "Portals",
+            "Teleports", "Vehicles", "NPCs"
         };
 
         foreach (string rootName in oldWorldRoots)
@@ -98,17 +66,12 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
             if (oldRoot != null) oldRoot.SetActive(false);
         }
 
-        // Runtime-generated maze walls must not be removed by the scene's
-        // baked occlusion data. Disable occlusion culling on every active
-        // camera so the maze remains consistently visible in VR.
         Camera[] cameras = Camera.allCameras;
         foreach (Camera camera in cameras)
         {
             if (camera != null) camera.useOcclusionCulling = false;
         }
 
-        // Some optional mods/UI props are separate scene roots rather than
-        // children of the original map. Hide the mod-menu objects by name.
         GameObject[] sceneObjects = FindObjectsOfType<GameObject>(true);
         foreach (GameObject sceneObject in sceneObjects)
         {
@@ -126,7 +89,7 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
         }
 
         BuildMaze(player.transform.position);
-        Debug.Log("[Gilla Maze] Original map hidden; generated indoor maze created with occlusion culling disabled.");
+        Debug.Log("[Gilla Maze] Original map hidden; generated textured concrete maze created.");
     }
 
     private static void BuildMaze(Vector3 playerPosition)
@@ -134,20 +97,22 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
         var root = new GameObject("Gilla_IndoorMaze_Generated");
         root.transform.position = Vector3.zero;
 
-        var concrete = MakeMaterial("Maze Concrete", new Color(0.30f, 0.31f, 0.30f));
-        var concreteAlt = MakeMaterial("Maze Concrete Variation", new Color(0.25f, 0.27f, 0.26f));
+        // One small, generated texture is shared by every concrete wall.
+        // This avoids external asset dependencies and keeps Quest memory use low.
+        Texture2D concreteTexture = CreateConcreteTexture();
+        var concrete = MakeMaterial("Maze Textured Concrete", new Color(0.78f, 0.78f, 0.75f), concreteTexture);
+        var concreteAlt = MakeMaterial("Maze Textured Concrete Variation", new Color(0.66f, 0.68f, 0.66f), concreteTexture);
         var floorMat = MakeMaterial("Maze Floor", new Color(0.19f, 0.20f, 0.19f));
         var ceilingMat = MakeMaterial("Maze Ceiling", new Color(0.16f, 0.17f, 0.16f));
-        var lampMat = MakeMaterial("Maze Fluorescent", new Color(0.62f, 0.68f, 0.58f), true);
+        var lampMat = MakeMaterial("Maze Fluorescent", new Color(0.62f, 0.68f, 0.58f), null, true);
 
         var origin = new Vector3(
             playerPosition.x - (Size / 2) * Cell - Cell * 0.5f,
             playerPosition.y,
             playerPosition.z - (Size / 2) * Cell - Cell * 0.5f);
 
-        // DFS carve: every cell is reachable, with many turns and dead ends.
         var visited = new bool[Size, Size];
-        var openings = new bool[Size, Size, 4]; // north, east, south, west
+        var openings = new bool[Size, Size, 4];
         var stack = new System.Collections.Generic.Stack<Vector2Int>();
         var rng = new System.Random(240619);
         var start = new Vector2Int(Size / 2, Size / 2);
@@ -207,7 +172,6 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
             }
         }
 
-        // Sparse fluorescent fixtures and inexpensive non-shadowing lights.
         for (int x = 1; x < Size; x += 4)
         for (int z = 1; z < Size; z += 4)
         {
@@ -224,17 +188,59 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
             light.range = 8.5f;
             light.shadows = LightShadows.None;
         }
-
-        // Keep the maze empty: no crates, furniture, or decorative props.
     }
 
-    private static Material MakeMaterial(string name, Color color, bool emissive = false)
+    private static Texture2D CreateConcreteTexture()
+    {
+        const int resolution = 128;
+        var texture = new Texture2D(resolution, resolution, TextureFormat.RGB24, false);
+        texture.name = "Generated Rough Concrete";
+        texture.wrapMode = TextureWrapMode.Repeat;
+        texture.filterMode = FilterMode.Bilinear;
+        texture.anisoLevel = 2;
+
+        var pixels = new Color[resolution * resolution];
+        var rng = new System.Random(481516);
+        float[,] coarseNoise = new float[17, 17];
+        for (int y = 0; y < 17; y++)
+        for (int x = 0; x < 17; x++)
+            coarseNoise[x, y] = (float)rng.NextDouble();
+
+        for (int y = 0; y < resolution; y++)
+        {
+            for (int x = 0; x < resolution; x++)
+            {
+                float broad = coarseNoise[x / 8, y / 8];
+                float grain = (float)rng.NextDouble();
+                float mottling = (broad - 0.5f) * 0.16f + (grain - 0.5f) * 0.18f;
+
+                // Faint vertical casting marks and scattered darker pores.
+                float verticalMarks = Mathf.Pow(Mathf.Abs(Mathf.Sin(x * 0.31f + Mathf.Sin(y * 0.045f) * 2.2f)), 18f) * 0.055f;
+                float pores = grain > 0.965f ? 0.10f : 0f;
+                float value = Mathf.Clamp(0.57f + mottling - verticalMarks - pores, 0.25f, 0.78f);
+                pixels[y * resolution + x] = new Color(value, value * 1.005f, value * 0.99f, 1f);
+            }
+        }
+
+        texture.SetPixels(pixels);
+        texture.Apply(false, true);
+        return texture;
+    }
+
+    private static Material MakeMaterial(string name, Color color, Texture2D texture = null, bool emissive = false)
     {
         Shader shader = Shader.Find("Universal Render Pipeline/Lit");
         if (shader == null) shader = Shader.Find("Standard");
         var material = new Material(shader) { name = name };
         if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
         if (material.HasProperty("_Color")) material.SetColor("_Color", color);
+        if (texture != null)
+        {
+            if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", texture);
+            if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", texture);
+            if (material.HasProperty("_BaseMap")) material.SetTextureScale("_BaseMap", new Vector2(2f, 1f));
+            if (material.HasProperty("_MainTex")) material.SetTextureScale("_MainTex", new Vector2(2f, 1f));
+        }
         if (emissive && material.HasProperty("_EmissionColor"))
         {
             material.EnableKeyword("_EMISSION");
