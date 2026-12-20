@@ -1,0 +1,56 @@
+Shader "Hidden/Gilla/PSXRetroBlit"
+{
+    SubShader
+    {
+        Tags { "RenderPipeline" = "UniversalPipeline" }
+        Pass
+        {
+            Name "PSX Retro Blit"
+            ZTest Always ZWrite Off Cull Off
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile _ UNITY_STEREO_INSTANCING_ENABLED
+            #pragma multi_compile _ UNITY_STEREO_MULTIVIEW_ENABLED
+            #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
+
+            float _PixelScale;
+            float _ColorLevels;
+            float _DitherStrength;
+            float _ScanlineStrength;
+
+            float Bayer4(float2 p)
+            {
+                int x = (int)p.x & 3;
+                int y = (int)p.y & 3;
+                const float values[16] = {
+                    0, 8, 2, 10,
+                    12, 4, 14, 6,
+                    3, 11, 1, 9,
+                    15, 7, 13, 5
+                };
+                return (values[y * 4 + x] / 16.0) - 0.46875;
+            }
+
+            half4 Frag(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+
+                float2 dimensions = max(_ScreenParams.xy / max(_PixelScale, 1.0), 1.0);
+                float2 pixel = floor(input.texcoord * dimensions);
+                float2 uv = (pixel + 0.5) / dimensions;
+                half4 color = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv);
+
+                float dither = Bayer4(pixel) * _DitherStrength / max(_ColorLevels, 1.0);
+                float levels = max(_ColorLevels, 2.0);
+                color.rgb = floor(saturate(color.rgb + dither) * (levels - 1.0) + 0.5) / (levels - 1.0);
+
+                float scan = 1.0 - _ScanlineStrength * (0.5 + 0.5 * sin(pixel.y * 3.14159265));
+                color.rgb *= scan;
+                return color;
+            }
+            ENDHLSL
+        }
+    }
+    Fallback Off
+}
