@@ -49,8 +49,8 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
             yield break;
         }
 
-        // Hide the complete old world presentation, not just the main base mesh.
-        // These are scene-level map props/lighting/shops from the original Gilla lobby.
+        // Hide the old world and monster container. Keep Player, Network,
+        // and unrelated core game systems active.
         string[] oldWorldRoots =
         {
             "Gilla_NewBase",
@@ -67,7 +67,8 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
             "Crate",
             "Atmosphere",
             "LightProbes",
-            "NewBaseDevices"
+            "NewBaseDevices",
+            "Monsters"
         };
 
         foreach (string rootName in oldWorldRoots)
@@ -76,10 +77,8 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
             if (oldRoot != null) oldRoot.SetActive(false);
         }
 
-        // Also remove any stray active renderers/lights belonging to the old
-        // scene world, while deliberately preserving player/network/game systems.
         BuildMaze(player.transform.position);
-        Debug.Log("[Gilla Maze] Original map props and lighting hidden; new indoor maze created.");
+        Debug.Log("[Gilla Maze] Original map and monster systems hidden; new indoor maze created.");
     }
 
     private static void BuildMaze(Vector3 playerPosition)
@@ -145,7 +144,6 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
                 Vector3 center = origin + new Vector3((x + 0.5f) * Cell, 0f, (z + 0.5f) * Cell);
                 var wallMat = ((x * 7 + z * 11) % 5 == 0) ? concreteAlt : concrete;
 
-                // Each shared edge is created only once.
                 if (x == 0 || !openings[x, z, 3])
                     CreateBlock(root.transform, "West Wall", center + Vector3.left * (Cell * 0.5f) + Vector3.up * (WallHeight * 0.5f),
                         new Vector3(WallThickness, WallHeight, Cell), wallMat);
