@@ -25,14 +25,24 @@ namespace Gilla.Rendering
         public override void Create()
         {
             Shader shader = Shader.Find("Hidden/Gilla/PSXRetroBlit");
-            if (shader == null)
+            if (shader == null || !shader.isSupported)
             {
-                Debug.LogError("Gilla PSX Retro: Hidden/Gilla/PSXRetroBlit shader was not found.");
+                Debug.LogError("Gilla PSX Retro: shader is missing or unsupported on this graphics device. The effect will be skipped so the camera remains visible.");
+                CoreUtils.Destroy(material);
+                material = null;
+                pass = null;
                 return;
             }
 
             CoreUtils.Destroy(material);
             material = CoreUtils.CreateEngineMaterial(shader);
+            if (material == null)
+            {
+                Debug.LogError("Gilla PSX Retro: material creation failed. The effect will be skipped.");
+                pass = null;
+                return;
+            }
+
             pass = new RetroPass(material, settings)
             {
                 renderPassEvent = RenderPassEvent.BeforeRenderingPostProcessing
@@ -64,8 +74,6 @@ namespace Gilla.Rendering
             {
                 this.material = material;
                 this.settings = settings;
-                // Quest may otherwise render directly to the backbuffer, which this
-                // RenderGraph blit cannot sample. Force an intermediate camera color.
                 requiresIntermediateTexture = true;
             }
 
@@ -90,6 +98,7 @@ namespace Gilla.Rendering
                 TextureDesc destinationDesc = renderGraph.GetTextureDesc(source);
                 destinationDesc.name = "Gilla PSX Retro Color";
                 destinationDesc.clearBuffer = false;
+                destinationDesc.depthBufferBits = 0;
                 TextureHandle destination = renderGraph.CreateTexture(destinationDesc);
 
                 var parameters = new RenderGraphUtils.BlitMaterialParameters(source, destination, material, 0);
