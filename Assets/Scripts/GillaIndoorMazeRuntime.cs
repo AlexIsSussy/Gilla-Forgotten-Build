@@ -77,8 +77,28 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
             if (oldRoot != null) oldRoot.SetActive(false);
         }
 
+        // Runtime-generated maze walls must not be removed by the scene's
+        // baked occlusion data. Disable occlusion culling on every active
+        // camera so the maze remains consistently visible in VR.
+        Camera[] cameras = Camera.allCameras;
+        foreach (Camera camera in cameras)
+        {
+            if (camera != null) camera.useOcclusionCulling = false;
+        }
+
+        // Some optional mods/UI props are separate scene roots rather than
+        // children of the original map. Hide the mod-menu objects by name.
+        GameObject[] sceneObjects = FindObjectsOfType<GameObject>(true);
+        foreach (GameObject sceneObject in sceneObjects)
+        {
+            if (sceneObject == null || !sceneObject.scene.IsValid()) continue;
+            string objectName = sceneObject.name.Replace(" ", "").Replace("_", "").ToLowerInvariant();
+            if (objectName.Contains("modmenu") || objectName.Contains("modmenucanvas"))
+                sceneObject.SetActive(false);
+        }
+
         BuildMaze(player.transform.position);
-        Debug.Log("[Gilla Maze] Original map and monster systems hidden; new indoor maze created.");
+        Debug.Log("[Gilla Maze] Original map hidden; generated indoor maze created with occlusion culling disabled.");
     }
 
     private static void BuildMaze(Vector3 playerPosition)
