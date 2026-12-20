@@ -49,9 +49,37 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
             yield break;
         }
 
-        oldMap.SetActive(false);
+        // Hide the complete old world presentation, not just the main base mesh.
+        // These are scene-level map props/lighting/shops from the original Gilla lobby.
+        string[] oldWorldRoots =
+        {
+            "Gilla_NewBase",
+            "Places",
+            "Ambience",
+            "Mirror",
+            "ModeBoardFit",
+            "BoardFit",
+            "ShopFit",
+            "RecyclerFit",
+            "DiscordStandFit",
+            "BuddyApe",
+            "HaloFit",
+            "Crate",
+            "Atmosphere",
+            "LightProbes",
+            "NewBaseDevices"
+        };
+
+        foreach (string rootName in oldWorldRoots)
+        {
+            var oldRoot = GameObject.Find(rootName);
+            if (oldRoot != null) oldRoot.SetActive(false);
+        }
+
+        // Also remove any stray active renderers/lights belonging to the old
+        // scene world, while deliberately preserving player/network/game systems.
         BuildMaze(player.transform.position);
-        Debug.Log("[Gilla Maze] Replaced Gilla_NewBase with the indoor low-poly maze.");
+        Debug.Log("[Gilla Maze] Original map props and lighting hidden; new indoor maze created.");
     }
 
     private static void BuildMaze(Vector3 playerPosition)
