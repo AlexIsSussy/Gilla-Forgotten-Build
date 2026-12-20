@@ -12,10 +12,10 @@ namespace Gilla.Rendering
         [System.Serializable]
         public sealed class Settings
         {
-            [Range(1f, 4f)] public float pixelScale = 2f;
-            [Range(8f, 64f)] public float colorLevels = 24f;
-            [Range(0f, 1f)] public float ditherStrength = 0.16f;
-            [Range(0f, 0.15f)] public float scanlineStrength = 0.025f;
+            [Range(1f, 4f)] public float pixelScale = 3.5f;
+            [Range(8f, 64f)] public float colorLevels = 16f;
+            [Range(0f, 1f)] public float ditherStrength = 0.3f;
+            [Range(0f, 0.15f)] public float scanlineStrength = 0.045f;
         }
 
         [SerializeField] private Settings settings = new Settings();
@@ -64,6 +64,9 @@ namespace Gilla.Rendering
             {
                 this.material = material;
                 this.settings = settings;
+                // Quest may otherwise render directly to the backbuffer, which this
+                // RenderGraph blit cannot sample. Force an intermediate camera color.
+                requiresIntermediateTexture = true;
             }
 
             public void UpdateSettings()
