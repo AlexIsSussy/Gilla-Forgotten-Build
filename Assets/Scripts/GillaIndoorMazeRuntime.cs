@@ -68,7 +68,28 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
             "Atmosphere",
             "LightProbes",
             "NewBaseDevices",
-            "Monsters"
+            "Monsters",
+            "ModMenu",
+            "ModMenuCanvas",
+            "ModMenuRoot",
+            "Cosmetics",
+            "CosmeticStand",
+            "PlayerCosmetics",
+            "Props",
+            "Decorations",
+            "EnvironmentProps",
+            "LobbyProps",
+            "MapProps",
+            "Furniture",
+            "SpawnDecor",
+            "Shop",
+            "ShopRoot",
+            "Boards",
+            "Signs",
+            "Portals",
+            "Teleports",
+            "Vehicles",
+            "NPCs"
         };
 
         foreach (string rootName in oldWorldRoots)
@@ -93,7 +114,14 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
         {
             if (sceneObject == null || !sceneObject.scene.IsValid()) continue;
             string objectName = sceneObject.name.Replace(" ", "").Replace("_", "").ToLowerInvariant();
-            if (objectName.Contains("modmenu") || objectName.Contains("modmenucanvas"))
+            if (objectName.Contains("modmenu") || objectName.Contains("modmenucanvas") ||
+                objectName.Contains("cosmetic") || objectName.Contains("shop") ||
+                objectName.Contains("board") || objectName.Contains("stand") ||
+                objectName.Contains("mirror") || objectName.Contains("crate") ||
+                objectName.Contains("furniture") || objectName.Contains("decoration") ||
+                objectName.Contains("prop") || objectName.Contains("portal") ||
+                objectName.Contains("teleport") || objectName.Contains("sign") ||
+                objectName.Contains("vehicle") || objectName.Contains("npc"))
                 sceneObject.SetActive(false);
         }
 
@@ -197,16 +225,7 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
             light.shadows = LightShadows.None;
         }
 
-        // Small, sparse environmental props; all primitive geometry for Quest.
-        for (int i = 0; i < 12; i++)
-        {
-            int x = (i * 7 + 2) % Size;
-            int z = (i * 11 + 3) % Size;
-            if (Mathf.Abs(x - Size / 2) + Mathf.Abs(z - Size / 2) < 3) continue;
-            Vector3 p = origin + new Vector3((x + 0.5f) * Cell, 0.38f, (z + 0.5f) * Cell);
-            CreateBlock(root.transform, "Abandoned Concrete Crate", p,
-                new Vector3(0.75f, 0.76f, 0.75f), concreteAlt);
-        }
+        // Keep the maze empty: no crates, furniture, or decorative props.
     }
 
     private static Material MakeMaterial(string name, Color color, bool emissive = false)
