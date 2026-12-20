@@ -2,16 +2,21 @@ Shader "Hidden/Gilla/PSXRetroBlit"
 {
     SubShader
     {
-        Tags { "RenderPipeline" = "UniversalPipeline" }
+        Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Opaque" }
         Pass
         {
             Name "PSX Retro Blit"
-            ZTest Always ZWrite Off Cull Off
+            ZTest Always
+            ZWrite Off
+            Cull Off
+
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile _ UNITY_STEREO_INSTANCING_ENABLED
             #pragma multi_compile _ UNITY_STEREO_MULTIVIEW_ENABLED
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
 
             float _PixelScale;
@@ -39,7 +44,7 @@ Shader "Hidden/Gilla/PSXRetroBlit"
                 float2 dimensions = max(_ScreenParams.xy / max(_PixelScale, 1.0), 1.0);
                 float2 pixel = floor(input.texcoord * dimensions);
                 float2 uv = (pixel + 0.5) / dimensions;
-                half4 color = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv);
+                half4 color = SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_LinearClamp, uv, _BlitMipLevel);
 
                 float dither = Bayer4(pixel) * _DitherStrength / max(_ColorLevels, 1.0);
                 float levels = max(_ColorLevels, 2.0);
