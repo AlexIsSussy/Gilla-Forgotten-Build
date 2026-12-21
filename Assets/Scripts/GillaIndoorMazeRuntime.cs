@@ -443,6 +443,14 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
     private float distortionTimer;
     private bool isRunning;
     private const float AudioRange = 24f;
+    private Transform torsoVisual;
+    private Transform headVisual;
+    private Transform leftArmPivot;
+    private Transform rightArmPivot;
+    private Transform leftLegPivot;
+    private Transform rightLegPivot;
+    private float animationPhase;
+    private bool movingThisFrame;
 
     public void Initialize(Transform playerTransform, Vector3 origin, bool[,,] openings, Vector2Int startCell)
     {
@@ -461,12 +469,12 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
         var mouthMaterial = CreateMaterial("Broadcast Entity - Mouth", new Color(0.16f, 0.015f, 0.02f));
 
         // Tall, unnaturally narrow silhouette.
-        Part(PrimitiveType.Capsule, "Long Torso", new Vector3(0f, 1.55f, 0f),
-            new Vector3(0.38f, 1.08f, 0.30f), bodyMaterial);
+        torsoVisual = Part(PrimitiveType.Capsule, "Long Torso", new Vector3(0f, 1.55f, 0f),
+            new Vector3(0.38f, 1.08f, 0.30f), bodyMaterial).transform;
         Part(PrimitiveType.Cylinder, "Stretched Neck", new Vector3(0f, 2.35f, 0f),
             new Vector3(0.12f, 0.48f, 0.12f), bodyMaterial);
-        Part(PrimitiveType.Sphere, "Blank Oval Head", new Vector3(0f, 2.92f, 0f),
-            new Vector3(0.43f, 0.66f, 0.34f), bodyMaterial);
+        headVisual = Part(PrimitiveType.Sphere, "Blank Oval Head", new Vector3(0f, 2.92f, 0f),
+            new Vector3(0.43f, 0.66f, 0.34f), bodyMaterial).transform;
 
         // Three pinprick eyes give it a damaged broadcast / tracking-camera look.
         Part(PrimitiveType.Sphere, "Left Signal Eye", new Vector3(-0.13f, 2.98f, 0.295f),
@@ -479,10 +487,10 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
             new Vector3(0.22f, 0.025f, 0.018f), mouthMaterial);
 
         // Arms hang almost to the knees; legs are deliberately too thin.
-        Limb("Left Hanging Arm", new Vector3(-0.22f, 2.05f, 0f), new Vector3(-0.48f, 0.45f, 0.02f), 0.095f);
-        Limb("Right Hanging Arm", new Vector3(0.22f, 2.05f, 0f), new Vector3(0.48f, 0.45f, -0.02f), 0.095f);
-        Limb("Left Leg", new Vector3(-0.12f, 0.95f, 0f), new Vector3(-0.16f, 0.08f, 0.02f), 0.085f);
-        Limb("Right Leg", new Vector3(0.12f, 0.95f, 0f), new Vector3(0.16f, 0.08f, -0.02f), 0.085f);
+        leftArmPivot = Limb("Left Hanging Arm", new Vector3(-0.22f, 2.05f, 0f), new Vector3(-0.48f, 0.45f, 0.02f), 0.095f);
+        rightArmPivot = Limb("Right Hanging Arm", new Vector3(0.22f, 2.05f, 0f), new Vector3(0.48f, 0.45f, -0.02f), 0.095f);
+        leftLegPivot = Limb("Left Leg", new Vector3(-0.12f, 0.95f, 0f), new Vector3(-0.16f, 0.08f, 0.02f), 0.085f);
+        rightLegPivot = Limb("Right Leg", new Vector3(0.12f, 0.95f, 0f), new Vector3(0.16f, 0.08f, -0.02f), 0.085f);
 
         // Disable decorative colliders; the creature is a visual stalker for this first pass.
         foreach (Collider collider in GetComponentsInChildren<Collider>())
@@ -535,12 +543,43 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
         return part;
     }
 
-    private void Limb(string partName, Vector3 from, Vector3 to, float radius)
+    private Transform Limb(string partName, Vector3 from, Vector3 to, float radius)
     {
         Vector3 direction = to - from;
-        var limb = Part(PrimitiveType.Cylinder, partName, (from + to) * 0.5f,
+        var pivot = new GameObject(partName + " Pivot").transform;
+        pivot.SetParent(transform, false);
+        pivot.localPosition = from;
+        var limb = Part(PrimitiveType.Cylinder, partName, Vector3.zero,
             new Vector3(radius * 2f, direction.magnitude * 0.5f, radius * 2f), bodyMaterial);
+        limb.transform.SetParent(pivot, false);
+        limb.transform.localPosition = direction * 0.5f;
         limb.transform.localRotation = Quaternion.FromToRotation(Vector3.up, direction.normalized);
+        return pivot;
+    }
+
+    private void AnimateMonster(float deltaTime)
+    {
+        animationPhase += deltaTime * (movingThisFrame ? (isRunning ? 11.5f : 6.2f) : 1.6f);
+        float gait = Mathf.Sin(animationPhase);
+        float counterGait = Mathf.Sin(animationPhase + Mathf.PI);
+        float amount = movingThisFrame ? (isRunning ? 0.72f : 0.42f) : 0.055f;
+
+        if (leftArmPivot != null) leftArmPivot.localRotation = Quaternion.Euler(gait * amount * 52f, 0f, -8f + gait * amount * 12f);
+        if (rightArmPivot != null) rightArmPivot.localRotation = Quaternion.Euler(counterGait * amount * 52f, 0f, 8f + counterGait * amount * 12f);
+        if (leftLegPivot != null) leftLegPivot.localRotation = Quaternion.Euler(counterGait * amount * 42f, 0f, 0f);
+        if (rightLegPivot != null) rightLegPivot.localRotation = Quaternion.Euler(gait * amount * 42f, 0f, 0f);
+
+        if (torsoVisual != null)
+        {
+            Vector3 basePosition = new Vector3(0f, 1.55f, 0f);
+            torsoVisual.localPosition = basePosition + Vector3.up * (movingThisFrame ? Mathf.Abs(gait) * (isRunning ? 0.11f : 0.045f) : Mathf.Sin(animationPhase) * 0.012f);
+            torsoVisual.localRotation = Quaternion.Euler(movingThisFrame ? 2f + gait * amount * 5f : Mathf.Sin(animationPhase * 0.7f) * 1.5f, 0f, movingThisFrame ? gait * amount * 3f : Mathf.Sin(animationPhase) * 1.2f);
+        }
+        if (headVisual != null)
+        {
+            headVisual.localRotation = Quaternion.Euler(Mathf.Sin(animationPhase * 0.65f) * (movingThisFrame ? 4f : 7f), 0f,
+                Mathf.Sin(animationPhase * 0.43f) * (movingThisFrame ? 3f : 9f));
+        }
     }
 
     private Material CreateMaterial(string materialName, Color color, bool glow = false)
@@ -574,6 +613,7 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
             repathTimer = 0.85f;
         }
 
+        movingThisFrame = false;
         Vector3 toPlayer = player.position - transform.position;
         toPlayer.y = 0f;
         float playerDistance = toPlayer.magnitude;
@@ -592,6 +632,7 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
             footstepTimer = 0.15f;
             if (toPlayer.sqrMagnitude > 0.01f)
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(toPlayer), Time.deltaTime * 3f);
+            AnimateMonster(Time.deltaTime);
             return;
         }
 
@@ -611,6 +652,7 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
                 isRunning = playerDistance > 13f;
                 float moveSpeed = isRunning ? 3.65f : 1.65f;
                 transform.position += direction * (moveSpeed * Time.deltaTime);
+                movingThisFrame = true;
                 if (direction.sqrMagnitude > 0.01f)
                     transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(direction), Time.deltaTime * 2.5f);
 
@@ -622,6 +664,7 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
                 }
             }
         }
+        AnimateMonster(Time.deltaTime);
     }
 
     private void RebuildRoute()
