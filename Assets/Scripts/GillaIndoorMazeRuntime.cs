@@ -250,9 +250,6 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
         CreateBlock(root, "Maze Entrance Hall Right", spawn + new Vector3(doorway * 0.5f, height * 0.5f, hallCenter),
             new Vector3(thickness, height, hallLength), wallMat);
 
-        // Simple readable signs; no Canvas or extra UI dependencies.
-        CreateWorldLabel(root, "SAFE ZONE Sign", "SAFE ZONE", spawn + new Vector3(0f, 2.35f, -4.75f), 0.42f);
-        CreateWorldLabel(root, "MAZE ENTRANCE Sign", "MAZE ENTRANCE", spawn + new Vector3(0f, 2.35f, 4.65f), 0.30f);
 
         var lobbyLightObject = new GameObject("Safe Lobby Light");
         lobbyLightObject.transform.SetParent(root, false);
@@ -282,7 +279,6 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
             new Vector3(1.28f, 1.88f, 0.045f), wornMetal);
         CreateBlock(root, "Cabinet Handle", cabinet + new Vector3(0.48f, 0f, 0.38f),
             new Vector3(0.06f, 0.42f, 0.05f), warningYellow);
-        CreateWorldLabel(root, "Cabinet Label", "SUPPLIES", cabinet + new Vector3(0f, 0.72f, 0.37f), 0.13f);
 
         // Simple bench against the opposite rear corner.
         Vector3 bench = spawn + new Vector3(3.45f, 0.55f, -3.65f);
@@ -300,8 +296,6 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
             new Vector3(2.15f, 1.15f, 0.09f), darkMetal);
         CreateBlock(root, "Safe Room Notice Sheet", notice + Vector3.forward * 0.06f,
             new Vector3(1.85f, 0.88f, 0.035f), paper);
-        CreateWorldLabel(root, "Notice Header", "NOTICE", notice + new Vector3(0f, 0.28f, 0.09f), 0.17f);
-        CreateWorldLabel(root, "Notice Text", "STAY TOGETHER", notice + new Vector3(0f, -0.12f, 0.09f), 0.10f);
 
         // Exposed utility pipes running high along both side walls.
         for (int side = -1; side <= 1; side += 2)
@@ -327,22 +321,6 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
             new Vector3(0.34f, 0.42f, 0.18f), darkMetal);
         CreateBlock(root, "Emergency Alarm Lens", alarm + Vector3.forward * 0.11f,
             new Vector3(0.22f, 0.25f, 0.06f), mutedRed);
-        CreateWorldLabel(root, "Alarm Label", "ALARM", alarm + new Vector3(-0.55f, -0.32f, 0.12f), 0.10f);
-    }
-
-    private static void CreateWorldLabel(Transform parent, string objectName, string text, Vector3 position, float characterSize)
-    {
-        var label = new GameObject(objectName);
-        label.transform.SetParent(parent, false);
-        label.transform.position = position;
-        label.transform.rotation = Quaternion.identity;
-        var mesh = label.AddComponent<TextMesh>();
-        mesh.text = text;
-        mesh.anchor = TextAnchor.MiddleCenter;
-        mesh.alignment = TextAlignment.Center;
-        mesh.characterSize = characterSize;
-        mesh.fontSize = 64;
-        mesh.color = Color.white;
     }
 
     private static Texture2D CreateConcreteTexture()
