@@ -103,8 +103,8 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
         Texture2D concreteTexture = CreateConcreteTexture();
         var concrete = MakeMaterial("Maze Textured Concrete", new Color(0.78f, 0.78f, 0.75f), concreteTexture);
         var concreteAlt = MakeMaterial("Maze Textured Concrete Variation", new Color(0.66f, 0.68f, 0.66f), concreteTexture);
-        var floorMat = MakeMaterial("Maze Floor", new Color(0.19f, 0.20f, 0.19f));
-        var ceilingMat = MakeMaterial("Maze Ceiling", new Color(0.16f, 0.17f, 0.16f));
+        var floorMat = MakeMaterial("Worn Industrial Metal Floor", new Color(0.72f, 0.75f, 0.76f), CreateMetalFloorTexture());
+        var ceilingMat = MakeMaterial("Rough Concrete Ceiling", new Color(0.72f, 0.73f, 0.70f), concreteTexture);
         var lampMat = MakeMaterial("Maze Fluorescent", new Color(0.62f, 0.68f, 0.58f), null, true);
 
         // Keep the original player spawn inside a dedicated safe lobby.
@@ -352,6 +352,40 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
                 float pores = grain > 0.965f ? 0.10f : 0f;
                 float value = Mathf.Clamp(0.57f + mottling - verticalMarks - pores, 0.25f, 0.78f);
                 pixels[y * resolution + x] = new Color(value, value * 1.005f, value * 0.99f, 1f);
+            }
+        }
+
+        texture.SetPixels(pixels);
+        texture.Apply(false, true);
+        return texture;
+    }
+
+    private static Texture2D CreateMetalFloorTexture()
+    {
+        const int resolution = 128;
+        var texture = new Texture2D(resolution, resolution, TextureFormat.RGB24, false);
+        texture.name = "Generated Worn Industrial Metal Plate";
+        texture.wrapMode = TextureWrapMode.Repeat;
+        texture.filterMode = FilterMode.Bilinear;
+        texture.anisoLevel = 2;
+
+        var pixels = new Color[resolution * resolution];
+        var rng = new System.Random(271828);
+        for (int y = 0; y < resolution; y++)
+        {
+            for (int x = 0; x < resolution; x++)
+            {
+                float noise = (float)rng.NextDouble();
+                float brushed = Mathf.Sin(y * 0.72f + Mathf.Sin(x * 0.09f) * 1.8f) * 0.025f;
+                float plateSeam = (x % 64 < 2 || y % 64 < 2) ? -0.22f : 0f;
+                float bolt = 0f;
+                int localX = x % 64;
+                int localY = y % 64;
+                if ((localX < 5 || localX > 58) && (localY < 5 || localY > 58))
+                    bolt = -0.18f;
+                float scratches = noise > 0.985f ? -0.16f : 0f;
+                float value = Mathf.Clamp(0.48f + brushed + (noise - 0.5f) * 0.10f + plateSeam + bolt + scratches, 0.18f, 0.72f);
+                pixels[y * resolution + x] = new Color(value * 0.96f, value, value * 1.03f, 1f);
             }
         }
 
