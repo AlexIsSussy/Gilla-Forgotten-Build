@@ -21,6 +21,7 @@ public sealed class GillaQuestLobbyMenu : MonoBehaviour
     private bool menuWasDown;
     private bool triggerWasDown;
     private float nextRefresh;
+    private LineRenderer pointerLine;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Install()
@@ -42,6 +43,7 @@ public sealed class GillaQuestLobbyMenu : MonoBehaviour
         if (menuDown && !menuWasDown) SetVisible(!visible);
         menuWasDown = menuDown;
 
+        UpdatePointer();
         if (!visible || canvas == null) return;
 
         if (viewCamera != null)
@@ -67,17 +69,17 @@ public sealed class GillaQuestLobbyMenu : MonoBehaviour
         canvas.worldCamera = viewCamera;
         canvas.sortingOrder = 100;
         var rect = canvas.GetComponent<RectTransform>();
-        rect.sizeDelta = new Vector2(900f, 640f);
+        rect.sizeDelta = new Vector2(900f, 900f);
         canvasObject.transform.localScale = Vector3.one * 0.0011f;
         graphicRaycaster = canvasObject.AddComponent<GraphicRaycaster>();
         canvasObject.AddComponent<CanvasScaler>().dynamicPixelsPerUnit = 10f;
         var collider = canvasObject.AddComponent<BoxCollider>();
-        collider.size = new Vector3(900f, 640f, 2f);
+        collider.size = new Vector3(900f, 900f, 2f);
         collider.center = Vector3.zero;
 
         EnsureEventSystem();
 
-        var panel = MakeUIObject("Panel", canvasObject.transform, new Vector2(900, 640), Vector2.zero);
+        var panel = MakeUIObject("Panel", canvasObject.transform, new Vector2(900, 900), Vector2.zero);
         panel.GetComponent<Image>().color = new Color(0.035f, 0.045f, 0.05f, 0.96f);
 
         MakeText("GILLA LOBBY", panel.transform, new Vector2(820, 72), new Vector2(0, 250),
@@ -85,7 +87,7 @@ public sealed class GillaQuestLobbyMenu : MonoBehaviour
         MakeText("ENTER A ROOM CODE OR CHECK WHO IS HERE", panel.transform, new Vector2(820, 42), new Vector2(0, 195),
             22, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(0.65f, 0.75f, 0.75f));
 
-        var inputObject = MakeUIObject("Room Code Input", panel.transform, new Vector2(520, 76), new Vector2(-90, 105));
+        var inputObject = MakeUIObject("Room Code Input", panel.transform, new Vector2(520, 76), new Vector2(-90, 285));
         var inputImage = inputObject.GetComponent<Image>();
         inputImage.color = new Color(0.12f, 0.15f, 0.16f, 1f);
         codeInput = inputObject.AddComponent<InputField>();
@@ -101,20 +103,38 @@ public sealed class GillaQuestLobbyMenu : MonoBehaviour
         placeholder.text = "5-CHARACTER CODE";
         codeInput.placeholder = placeholder;
 
-        MakeButton("JOIN ROOM", panel.transform, new Vector2(220, 76), new Vector2(290, 105), JoinTypedCode);
-        statusText = MakeText("Status", panel.transform, new Vector2(800, 48), new Vector2(0, 38),
+        MakeButton("JOIN ROOM", panel.transform, new Vector2(220, 76), new Vector2(290, 285), JoinTypedCode);
+        statusText = MakeText("Status", panel.transform, new Vector2(800, 48), new Vector2(0, 225),
             22, FontStyle.Normal, TextAnchor.MiddleCenter, Color.white);
 
-        roomText = MakeText("Room Info", panel.transform, new Vector2(800, 42), new Vector2(0, -25),
+        roomText = MakeText("Room Info", panel.transform, new Vector2(800, 42), new Vector2(0, 165),
             24, FontStyle.Bold, TextAnchor.MiddleCenter, new Color(0.75f, 0.85f, 0.8f));
-        MakeText("PLAYERS IN THIS LOBBY", panel.transform, new Vector2(800, 42), new Vector2(0, -90),
+        MakeText("PLAYERS IN THIS LOBBY", panel.transform, new Vector2(800, 42), new Vector2(0, 105),
             25, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
-        playersText = MakeText("Player List", panel.transform, new Vector2(780, 250), new Vector2(0, -225),
+        playersText = MakeText("Player List", panel.transform, new Vector2(780, 155), new Vector2(0, -325),
             23, FontStyle.Normal, TextAnchor.UpperCenter, new Color(0.82f, 0.86f, 0.86f));
         playersText.horizontalOverflow = HorizontalWrapMode.Wrap;
         playersText.verticalOverflow = VerticalWrapMode.Overflow;
 
-        MakeButton("CLOSE", panel.transform, new Vector2(170, 58), new Vector2(0, -285), () => SetVisible(false));
+        string[] keyRows = { "1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM" };
+        float[] keyY = { 35f, -35f, -105f, -175f };
+        for (int row = 0; row < keyRows.Length; row++)
+        {
+            string keys = keyRows[row];
+            float keyWidth = row == 3 ? 66f : 62f;
+            float total = keys.Length * (keyWidth + 5f) - 5f;
+            float startX = -total * 0.5f + keyWidth * 0.5f;
+            for (int k = 0; k < keys.Length; k++)
+            {
+                char key = keys[k];
+                MakeButton(key.ToString(), panel.transform, new Vector2(keyWidth, 58f),
+                    new Vector2(startX + k * (keyWidth + 5f), keyY[row]), () => AppendCodeCharacter(key));
+            }
+        }
+        MakeButton("BACKSPACE", panel.transform, new Vector2(190, 54), new Vector2(-180, -245), DeleteCodeCharacter);
+        MakeButton("CLEAR", panel.transform, new Vector2(150, 54), new Vector2(0, -245), () => codeInput.text = "");
+
+        MakeButton("CLOSE", panel.transform, new Vector2(170, 58), new Vector2(0, -420), () => SetVisible(false));
         SetVisible(false);
         RefreshRoomInfo();
     }
@@ -224,6 +244,50 @@ public sealed class GillaQuestLobbyMenu : MonoBehaviour
             statusText.text = "CONNECTED";
     }
 
+    private void AppendCodeCharacter(char character)
+    {
+        if (codeInput == null || codeInput.text.Length >= codeInput.characterLimit) return;
+        codeInput.text += char.ToUpperInvariant(character);
+        codeInput.caretPosition = codeInput.text.Length;
+    }
+
+    private void DeleteCodeCharacter()
+    {
+        if (codeInput == null || codeInput.text.Length == 0) return;
+        codeInput.text = codeInput.text.Substring(0, codeInput.text.Length - 1);
+    }
+
+    private void UpdatePointer()
+    {
+        if (viewCamera == null) return;
+        InputDevice right = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
+        if (!right.isValid) return;
+        Vector3 localPosition;
+        Quaternion localRotation;
+        if (!right.TryGetFeatureValue(CommonUsages.devicePosition, out localPosition) ||
+            !right.TryGetFeatureValue(CommonUsages.deviceRotation, out localRotation)) return;
+        Vector3 start = viewCamera.transform.TransformPoint(localPosition);
+        Vector3 direction = viewCamera.transform.rotation * localRotation * Vector3.forward;
+        if (pointerLine == null)
+        {
+            var pointerObject = new GameObject("Gilla Lobby Controller Pointer");
+            pointerLine = pointerObject.AddComponent<LineRenderer>();
+            pointerLine.positionCount = 2;
+            pointerLine.startWidth = 0.008f;
+            pointerLine.endWidth = 0.003f;
+            pointerLine.material = new Material(Shader.Find("Sprites/Default"));
+            pointerLine.startColor = new Color(0.3f, 1f, 0.75f, 0.95f);
+            pointerLine.endColor = new Color(0.3f, 1f, 0.75f, 0.25f);
+            pointerLine.useWorldSpace = true;
+        }
+        pointerLine.enabled = visible;
+        if (visible)
+        {
+            pointerLine.SetPosition(0, start);
+            pointerLine.SetPosition(1, start + direction * 4f);
+        }
+    }
+
     private void HandleControllerClick()
     {
         InputDevice right = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
@@ -232,11 +296,13 @@ public sealed class GillaQuestLobbyMenu : MonoBehaviour
         if (!right.TryGetFeatureValue(CommonUsages.triggerButton, out trigger)) return;
         if (trigger && !triggerWasDown)
         {
-            Vector3 origin = Vector3.zero;
-            Quaternion rotation = Quaternion.identity;
-            if (right.TryGetFeatureValue(CommonUsages.devicePosition, out origin) &&
-                right.TryGetFeatureValue(CommonUsages.deviceRotation, out rotation))
+            Vector3 localPosition;
+            Quaternion localRotation;
+            if (right.TryGetFeatureValue(CommonUsages.devicePosition, out localPosition) &&
+                right.TryGetFeatureValue(CommonUsages.deviceRotation, out localRotation))
             {
+                Vector3 origin = viewCamera.transform.TransformPoint(localPosition);
+                Quaternion rotation = viewCamera.transform.rotation * localRotation;
                 Ray ray = new Ray(origin, rotation * Vector3.forward);
                 if (Physics.Raycast(ray, out RaycastHit hit, 4f) && hit.collider != null &&
                     hit.collider.gameObject == canvas.gameObject)
