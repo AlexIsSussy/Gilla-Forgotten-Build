@@ -12,6 +12,7 @@
     <application>
         <activity
             android:name="com.unity3d.player.UnityPlayerActivity"
+            android:enabled="true"
             android:theme="@style/UnityThemeSelector"
             android:screenOrientation="landscape"
             android:launchMode="singleTask"
