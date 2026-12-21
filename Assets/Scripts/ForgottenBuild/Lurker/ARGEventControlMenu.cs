@@ -11,12 +11,13 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public sealed class ARGEventControlMenu : MonoBehaviour
 {
+    // The manual ARG control panel is intentionally disabled in this build.
+    // The paranormal sequence scripts remain available, but no controller menu is spawned.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void InstallMenuIndependently()
     {
         SceneManager.sceneLoaded -= OnSceneLoaded;
-        SceneManager.sceneLoaded += OnSceneLoaded;
-        EnsureInstalled(SceneManager.GetActiveScene());
+        Debug.Log("[Gilla ARG] Manual event control menu disabled.");
     }
 
     private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
