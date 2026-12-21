@@ -259,9 +259,19 @@ public sealed class GillaQuestLobbyMenu : MonoBehaviour
 
     private void UpdatePointer()
     {
+        // The laser exists only while the room-code typer is open.
+        if (!visible || canvas == null || !canvas.gameObject.activeInHierarchy)
+        {
+            if (pointerLine != null) pointerLine.enabled = false;
+            return;
+        }
         if (viewCamera == null) return;
         InputDevice right = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
-        if (!right.isValid) return;
+        if (!right.isValid)
+        {
+            if (pointerLine != null) pointerLine.enabled = false;
+            return;
+        }
         Vector3 localPosition;
         Quaternion localRotation;
         if (!right.TryGetFeatureValue(CommonUsages.devicePosition, out localPosition) ||
@@ -280,8 +290,7 @@ public sealed class GillaQuestLobbyMenu : MonoBehaviour
             pointerLine.endColor = new Color(0.3f, 1f, 0.75f, 0.25f);
             pointerLine.useWorldSpace = true;
         }
-        pointerLine.enabled = visible;
-        if (visible)
+        pointerLine.enabled = true;
         {
             pointerLine.SetPosition(0, start);
             pointerLine.SetPosition(1, start + direction * 4f);
