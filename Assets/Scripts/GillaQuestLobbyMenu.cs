@@ -272,12 +272,10 @@ public sealed class GillaQuestLobbyMenu : MonoBehaviour
             if (pointerLine != null) pointerLine.enabled = false;
             return;
         }
-        Vector3 localPosition;
-        Quaternion localRotation;
-        if (!right.TryGetFeatureValue(CommonUsages.devicePosition, out localPosition) ||
-            !right.TryGetFeatureValue(CommonUsages.deviceRotation, out localRotation)) return;
-        Vector3 start = viewCamera.transform.TransformPoint(localPosition);
-        Vector3 direction = viewCamera.transform.rotation * localRotation * Vector3.forward;
+        Vector3 start;
+        Quaternion controllerRotation;
+        if (!GetRightControllerPose(right, out start, out controllerRotation)) return;
+        Vector3 direction = controllerRotation * Vector3.forward;
         if (pointerLine == null)
         {
             var pointerObject = new GameObject("Gilla Lobby Controller Pointer");
@@ -297,6 +295,25 @@ public sealed class GillaQuestLobbyMenu : MonoBehaviour
         }
     }
 
+    private bool GetRightControllerPose(InputDevice device, out Vector3 worldPosition, out Quaternion worldRotation)
+    {
+        worldPosition = Vector3.zero;
+        worldRotation = Quaternion.identity;
+        Vector3 trackingPosition;
+        Quaternion trackingRotation;
+        if (!device.TryGetFeatureValue(CommonUsages.devicePosition, out trackingPosition) ||
+            !device.TryGetFeatureValue(CommonUsages.deviceRotation, out trackingRotation))
+            return false;
+
+        // XR device poses are relative to the tracking origin, not the HMD camera.
+        Transform trackingOrigin = viewCamera != null && viewCamera.transform.parent != null
+            ? viewCamera.transform.parent
+            : transform;
+        worldPosition = trackingOrigin.TransformPoint(trackingPosition);
+        worldRotation = trackingOrigin.rotation * trackingRotation;
+        return true;
+    }
+
     private void HandleControllerClick()
     {
         InputDevice right = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
@@ -305,13 +322,10 @@ public sealed class GillaQuestLobbyMenu : MonoBehaviour
         if (!right.TryGetFeatureValue(CommonUsages.triggerButton, out trigger)) return;
         if (trigger && !triggerWasDown)
         {
-            Vector3 localPosition;
-            Quaternion localRotation;
-            if (right.TryGetFeatureValue(CommonUsages.devicePosition, out localPosition) &&
-                right.TryGetFeatureValue(CommonUsages.deviceRotation, out localRotation))
+            Vector3 origin;
+            Quaternion rotation;
+            if (GetRightControllerPose(right, out origin, out rotation))
             {
-                Vector3 origin = viewCamera.transform.TransformPoint(localPosition);
-                Quaternion rotation = viewCamera.transform.rotation * localRotation;
                 Ray ray = new Ray(origin, rotation * Vector3.forward);
                 if (Physics.Raycast(ray, out RaycastHit hit, 4f) && hit.collider != null &&
                     hit.collider.gameObject == canvas.gameObject)
