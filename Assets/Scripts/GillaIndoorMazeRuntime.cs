@@ -434,6 +434,15 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
     private int routeIndex = 1;
     private Material bodyMaterial;
     private Material eyeMaterial;
+    private AudioSource movementAudio;
+    private AudioSource ambienceAudio;
+    private AudioClip walkStepClip;
+    private AudioClip runStepClip;
+    private AudioClip distortionClip;
+    private float footstepTimer;
+    private float distortionTimer;
+    private bool isRunning;
+    private const float AudioRange = 24f;
 
     public void Initialize(Transform playerTransform, Vector3 origin, bool[,,] openings, Vector2Int startCell)
     {
@@ -478,6 +487,36 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
         // Disable decorative colliders; the creature is a visual stalker for this first pass.
         foreach (Collider collider in GetComponentsInChildren<Collider>())
             collider.enabled = false;
+
+        // Procedural 3D audio avoids external asset dependencies: distant footsteps,
+        // faint broadcast breathing/static, and a harsher signal burst up close.
+        movementAudio = gameObject.AddComponent<AudioSource>();
+        movementAudio.playOnAwake = false;
+        movementAudio.loop = false;
+        movementAudio.spatialBlend = 1f;
+        movementAudio.dopplerLevel = 0f;
+        movementAudio.minDistance = 1.5f;
+        movementAudio.maxDistance = AudioRange;
+        movementAudio.rolloffMode = AudioRolloffMode.Logarithmic;
+        movementAudio.volume = 0.82f;
+
+        ambienceAudio = gameObject.AddComponent<AudioSource>();
+        ambienceAudio.playOnAwake = false;
+        ambienceAudio.loop = true;
+        ambienceAudio.spatialBlend = 1f;
+        ambienceAudio.dopplerLevel = 0f;
+        ambienceAudio.minDistance = 1f;
+        ambienceAudio.maxDistance = 13f;
+        ambienceAudio.rolloffMode = AudioRolloffMode.Logarithmic;
+        ambienceAudio.volume = 0.14f;
+        ambienceAudio.clip = CreateBroadcastAmbience();
+        ambienceAudio.Play();
+
+        walkStepClip = CreateFootstepClip("Broadcast Heavy Footstep", 72f, 0.22f);
+        runStepClip = CreateFootstepClip("Broadcast Rapid Footstep", 105f, 0.16f);
+        distortionClip = CreateSignalBurst();
+        footstepTimer = 0.8f;
+        distortionTimer = 0f;
 
         RebuildRoute();
     }
@@ -537,8 +576,20 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
 
         Vector3 toPlayer = player.position - transform.position;
         toPlayer.y = 0f;
-        if (toPlayer.sqrMagnitude < 18f)
+        float playerDistance = toPlayer.magnitude;
+
+        // A nearby player causes a short, harsh radio-feedback burst, with a cooldown.
+        distortionTimer -= Time.deltaTime;
+        if (playerDistance < 5.5f && distortionTimer <= 0f)
         {
+            movementAudio.PlayOneShot(distortionClip, Mathf.Clamp01((5.5f - playerDistance) / 5.5f) * 0.9f);
+            distortionTimer = 4.2f;
+        }
+
+        if (playerDistance * playerDistance < 18f)
+        {
+            isRunning = false;
+            footstepTimer = 0.15f;
             if (toPlayer.sqrMagnitude > 0.01f)
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(toPlayer), Time.deltaTime * 3f);
             return;
@@ -557,9 +608,18 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
             else
             {
                 Vector3 direction = delta.normalized;
-                transform.position += direction * (1.65f * Time.deltaTime);
+                isRunning = playerDistance > 13f;
+                float moveSpeed = isRunning ? 3.65f : 1.65f;
+                transform.position += direction * (moveSpeed * Time.deltaTime);
                 if (direction.sqrMagnitude > 0.01f)
                     transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(direction), Time.deltaTime * 2.5f);
+
+                footstepTimer -= Time.deltaTime;
+                if (footstepTimer <= 0f)
+                {
+                    movementAudio.PlayOneShot(isRunning ? runStepClip : walkStepClip, isRunning ? 1f : 0.72f);
+                    footstepTimer = isRunning ? 0.34f : 0.72f;
+                }
             }
         }
     }
@@ -623,5 +683,66 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
         reverse.Reverse();
         route.AddRange(reverse);
         if (route.Count > 0) currentCell = route[0];
+    }
+
+    private AudioClip CreateFootstepClip(string clipName, float frequency, float duration)
+    {
+        const int sampleRate = 22050;
+        int count = Mathf.CeilToInt(sampleRate * duration);
+        float[] samples = new float[count];
+        uint seed = (uint)clipName.GetHashCode();
+        for (int i = 0; i < count; i++)
+        {
+            seed = seed * 1664525u + 1013904223u;
+            float noise = ((seed >> 8) / 8388607.5f) - 1f;
+            float t = i / (float)sampleRate;
+            float envelope = Mathf.Exp(-t * 17f) * Mathf.Clamp01(t * 90f);
+            float thump = Mathf.Sin(2f * Mathf.PI * frequency * t) * Mathf.Exp(-t * 23f);
+            samples[i] = (noise * 0.42f + thump * 0.85f) * envelope * 0.8f;
+        }
+        var clip = AudioClip.Create(clipName, count, 1, sampleRate, false);
+        clip.SetData(samples, 0);
+        return clip;
+    }
+
+    private AudioClip CreateBroadcastAmbience()
+    {
+        const int sampleRate = 22050;
+        const int count = sampleRate * 4;
+        float[] samples = new float[count];
+        uint seed = 0xA51C39u;
+        float slowWave = 0f;
+        for (int i = 0; i < count; i++)
+        {
+            seed = seed * 1103515245u + 12345u;
+            float noise = ((seed >> 8) / 8388607.5f) - 1f;
+            float t = i / (float)sampleRate;
+            float breath = 0.35f + 0.65f * (0.5f + 0.5f * Mathf.Sin(2f * Mathf.PI * 0.22f * t));
+            slowWave = slowWave * 0.995f + noise * 0.005f;
+            samples[i] = (noise * 0.12f + slowWave * 2.8f) * breath * 0.42f;
+        }
+        var clip = AudioClip.Create("Faint Broadcast Breathing And Static", count, 1, sampleRate, false);
+        clip.SetData(samples, 0);
+        return clip;
+    }
+
+    private AudioClip CreateSignalBurst()
+    {
+        const int sampleRate = 22050;
+        const int count = sampleRate / 2;
+        float[] samples = new float[count];
+        uint seed = 0xD15EA5Eu;
+        for (int i = 0; i < count; i++)
+        {
+            seed = seed * 1664525u + 1013904223u;
+            float noise = ((seed >> 8) / 8388607.5f) - 1f;
+            float t = i / (float)sampleRate;
+            float envelope = Mathf.Pow(1f - t / 0.5f, 1.8f);
+            float carrier = Mathf.Sin(2f * Mathf.PI * (95f + 38f * Mathf.Sin(t * 47f)) * t);
+            samples[i] = (noise * 0.72f + carrier * 0.28f) * envelope * 0.75f;
+        }
+        var clip = AudioClip.Create("Close Range Radio Distortion", count, 1, sampleRate, false);
+        clip.SetData(samples, 0);
+        return clip;
     }
 }
