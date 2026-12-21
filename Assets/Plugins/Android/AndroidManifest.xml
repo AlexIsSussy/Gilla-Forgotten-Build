@@ -10,9 +10,15 @@
         tools:node="replace" />
 
     <application>
+        <!--
+          Some Unity/Android library manifests mark UnityPlayerActivity disabled
+          when selecting an alternate application entry point. Explicitly replace
+          the merged enabled attribute so the launcher activity remains launchable.
+        -->
         <activity
             android:name="com.unity3d.player.UnityPlayerActivity"
             android:enabled="true"
+            tools:replace="android:enabled"
             android:theme="@style/UnityThemeSelector"
             android:screenOrientation="landscape"
             android:launchMode="singleTask"
