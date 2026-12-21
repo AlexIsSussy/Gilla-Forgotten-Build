@@ -114,9 +114,9 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
         const float MazeOffset = 16f;
         var mazeCenter = playerPosition + Vector3.forward * MazeOffset;
         var origin = new Vector3(
-            mazeCenter.x - (Size / 2) * Cell - Cell * 0.5f,
+            mazeCenter.x - (Size / 2) * Cell,
             playerPosition.y,
-            mazeCenter.z - (Size / 2) * Cell - Cell * 0.5f);
+            mazeCenter.z - (Size / 2) * Cell);
 
         var visited = new bool[Size, Size];
         var openings = new bool[Size, Size, 4];
