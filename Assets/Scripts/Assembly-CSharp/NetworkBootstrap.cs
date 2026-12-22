@@ -290,11 +290,24 @@ public class NetworkBootstrap : MonoBehaviour
         }
         if (GillaIntegrity.Cleared)
         {
-            WaitingCode = null;
-            JoinLobby(Going, "");
+            StartCoroutine(JoinPublicAfterStartupDelay());
             return;
         }
         StartCoroutine(JoinOnceCleared());
+    }
+
+    // Give the player a brief moment after loading before automatically
+    // connecting to a public room. Manual room joins remain immediate.
+    private IEnumerator JoinPublicAfterStartupDelay()
+    {
+        yield return new WaitForSecondsRealtime(3f);
+        if (this == null || Joining || (runner != null && runner.IsRunning))
+            yield break;
+        if (!GillaIntegrity.Cleared)
+            yield break;
+
+        WaitingCode = null;
+        JoinLobby(Going, "");
     }
 
     private IEnumerator JoinOnceCleared()
@@ -302,8 +315,7 @@ public class NetworkBootstrap : MonoBehaviour
         yield return GillaIntegrity.WaitForVerdict();
         if (GillaIntegrity.Cleared)
         {
-            WaitingCode = null;
-            JoinLobby(Going, "");
+            yield return JoinPublicAfterStartupDelay();
         }
     }
 
