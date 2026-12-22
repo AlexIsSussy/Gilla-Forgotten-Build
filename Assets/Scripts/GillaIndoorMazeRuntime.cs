@@ -66,10 +66,32 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
             if (oldRoot != null) oldRoot.SetActive(false);
         }
 
+        // Make the maze genuinely near-black. Keep lights attached to the player
+        // enabled so the player's flashlight remains the primary way to see.
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight = new Color(0.0015f, 0.0015f, 0.002f);
+        RenderSettings.ambientIntensity = 0.05f;
+        RenderSettings.reflectionIntensity = 0f;
+        RenderSettings.fog = true;
+        RenderSettings.fogColor = Color.black;
+        RenderSettings.fogMode = FogMode.Exponential;
+        RenderSettings.fogDensity = 0.012f;
+
+        Light[] sceneLights = FindObjectsOfType<Light>(true);
+        foreach (Light sceneLight in sceneLights)
+        {
+            if (sceneLight == null) continue;
+            if (sceneLight.transform.IsChildOf(player.transform)) continue;
+            sceneLight.enabled = false;
+        }
+
         Camera[] cameras = Camera.allCameras;
         foreach (Camera camera in cameras)
         {
-            if (camera != null) camera.useOcclusionCulling = false;
+            if (camera == null) continue;
+            camera.useOcclusionCulling = false;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Color.black;
         }
 
         GameObject[] sceneObjects = FindObjectsOfType<GameObject>(true);
@@ -101,11 +123,11 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
         // One small, generated texture is shared by every concrete wall.
         // This avoids external asset dependencies and keeps Quest memory use low.
         Texture2D concreteTexture = CreateConcreteTexture();
-        var concrete = MakeMaterial("Maze Textured Concrete", new Color(0.78f, 0.78f, 0.75f), concreteTexture);
-        var concreteAlt = MakeMaterial("Maze Textured Concrete Variation", new Color(0.66f, 0.68f, 0.66f), concreteTexture);
-        var floorMat = MakeMaterial("Worn Industrial Metal Floor", new Color(0.72f, 0.75f, 0.76f), CreateMetalFloorTexture());
-        var ceilingMat = MakeMaterial("Rough Concrete Ceiling", new Color(0.72f, 0.73f, 0.70f), concreteTexture);
-        var lampMat = MakeMaterial("Maze Fluorescent", new Color(0.62f, 0.68f, 0.58f), null, true);
+        var concrete = MakeMaterial("Maze Textured Concrete", new Color(0.20f, 0.20f, 0.19f), concreteTexture);
+        var concreteAlt = MakeMaterial("Maze Textured Concrete Variation", new Color(0.14f, 0.15f, 0.14f), concreteTexture);
+        var floorMat = MakeMaterial("Worn Industrial Metal Floor", new Color(0.12f, 0.13f, 0.14f), CreateMetalFloorTexture());
+        var ceilingMat = MakeMaterial("Rough Concrete Ceiling", new Color(0.13f, 0.13f, 0.12f), concreteTexture);
+        var lampMat = MakeMaterial("Maze Fluorescent", new Color(0.10f, 0.12f, 0.09f), null, false);
 
         // The maze is the entire playable map. There is no lobby or entrance room.
         var mazeCenter = playerPosition;
@@ -182,8 +204,8 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
             }
         }
 
-        for (int x = 1; x < Size; x += 4)
-        for (int z = 1; z < Size; z += 4)
+        for (int x = 3; x < Size; x += 7)
+        for (int z = 3; z < Size; z += 7)
         {
             Vector3 p = origin + new Vector3((x + 0.5f) * Cell, WallHeight - 0.16f, (z + 0.5f) * Cell);
             CreateBlock(root.transform, "Fluorescent Fixture", p,
