@@ -195,7 +195,7 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
                 if (z == 0 || !openings[x, z, 2])
                     CreateBlock(root.transform, "South Wall", center + Vector3.back * (Cell * 0.5f) + Vector3.up * (WallHeight * 0.5f),
                         new Vector3(Cell, WallHeight, WallThickness), wallMat);
-                if (x == Size - 1)
+                if (x == Size - 1 && z != Size / 2)
                     CreateBlock(root.transform, "East Boundary", center + Vector3.right * (Cell * 0.5f) + Vector3.up * (WallHeight * 0.5f),
                         new Vector3(WallThickness, WallHeight, Cell), wallMat);
                 if (z == Size - 1)
@@ -231,6 +231,21 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
         var fallRespawn = playerTransform.GetComponent<FallRespawn>();
         if (fallRespawn != null)
             fallRespawn.SetSpawn(randomSpawn, randomFacing);
+
+        // Locked exit on the east boundary. It opens after 15 player tags.
+        Vector3 exitCenter = origin + new Vector3(Size * Cell, WallHeight * 0.5f, (Size / 2 + 0.5f) * Cell);
+        var exitObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        exitObject.name = "Gilla_Maze_Exit_Locked";
+        exitObject.transform.SetParent(root.transform, true);
+        exitObject.transform.position = exitCenter;
+        exitObject.transform.localScale = new Vector3(WallThickness * 1.5f, WallHeight, Cell * 0.92f);
+        var exitRenderer = exitObject.GetComponent<Renderer>();
+        exitRenderer.sharedMaterial = MakeMaterial("Maze Exit Warning", new Color(0.22f, 0.035f, 0.025f));
+        var exitCollider = exitObject.GetComponent<Collider>();
+
+        var tagProgressObject = new GameObject("Gilla_Maze_Tag_Progress");
+        tagProgressObject.transform.SetParent(root.transform, true);
+        tagProgressObject.AddComponent<GillaMazeTagProgress>().Initialize(playerTransform, exitCollider, exitRenderer);
 
         // A local analog-horror stalker navigates the same carved passages as the player.
         var monsterObject = new GameObject("Gilla_Analog_Broadcast_Monster");
