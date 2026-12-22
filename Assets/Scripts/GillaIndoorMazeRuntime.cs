@@ -462,6 +462,7 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
     private AudioClip walkStepClip;
     private AudioClip runStepClip;
     private AudioClip distortionClip;
+    private AudioClip grinnerSoundClip;
     private float footstepTimer;
     private float distortionTimer;
     private bool isRunning;
@@ -550,13 +551,26 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
         ambienceAudio.maxDistance = 13f;
         ambienceAudio.rolloffMode = AudioRolloffMode.Logarithmic;
         ambienceAudio.volume = 0.14f;
-        ambienceAudio.clip = CreateBroadcastAmbience();
-        ambienceAudio.Play();
-
-        walkStepClip = CreateFootstepClip("Broadcast Heavy Footstep", 72f, 0.22f);
-        runStepClip = CreateFootstepClip("Broadcast Rapid Footstep", 105f, 0.16f);
-        distortionClip = CreateSignalBurst();
-        footstepTimer = 0.8f;
+        // One shared eerie recording replaces every procedural Grinner sound.
+        grinnerSoundClip = Resources.Load<AudioClip>("glitchy-eeerie-fx");
+        if (grinnerSoundClip != null)
+        {
+            ambienceAudio.clip = grinnerSoundClip;
+            ambienceAudio.Play();
+            walkStepClip = grinnerSoundClip;
+            runStepClip = grinnerSoundClip;
+            distortionClip = grinnerSoundClip;
+        }
+        else
+        {
+            Debug.LogError("[Gilla Maze] GRINNERSOUND audio was not found in Assets/Resources.");
+            ambienceAudio.clip = CreateBroadcastAmbience();
+            ambienceAudio.Play();
+            walkStepClip = CreateFootstepClip("Broadcast Heavy Footstep", 72f, 0.22f);
+            runStepClip = CreateFootstepClip("Broadcast Rapid Footstep", 105f, 0.16f);
+            distortionClip = CreateSignalBurst();
+        }
+        footstepTimer = grinnerSoundClip != null ? 10f : 0.8f;
         distortionTimer = 0f;
 
         RebuildRoute();
@@ -676,7 +690,7 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
                 if (footstepTimer <= 0f)
                 {
                     movementAudio.PlayOneShot(isRunning ? runStepClip : walkStepClip, isRunning ? 1f : 0.72f);
-                    footstepTimer = isRunning ? 0.34f : 0.72f;
+                    footstepTimer = grinnerSoundClip != null ? 10f : (isRunning ? 0.34f : 0.72f);
                 }
             }
         }
