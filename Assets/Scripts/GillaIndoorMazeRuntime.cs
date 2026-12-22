@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 ///
 public sealed class GillaIndoorMazeRuntime : MonoBehaviour
 {
-    private const int Size = 15;
+    private const int Size = 25;
     private const float Cell = 4.2f;
     private const float WallHeight = 3.45f;
     private const float WallThickness = 0.24f;
@@ -480,7 +480,7 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
 /// </summary>
 public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
 {
-    private const int MazeSize = 15;
+    private const int MazeSize = 25;
     private const float CellSize = 4.2f;
     private Transform player;
     private Vector3 mazeOrigin;
