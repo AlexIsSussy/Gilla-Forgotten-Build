@@ -67,10 +67,16 @@ public class FallRespawn : MonoBehaviour
 		{
 			killY = lowest - fallBelow;
 		}
-	}
+	}    public void SetSpawn(Vector3 feet, Vector3 facing)
+    {
+        spawnFeet = feet;
+        spawnFacing = Vector3.ProjectOnPlane(facing, Vector3.up).normalized;
+        if (spawnFacing.sqrMagnitude < 0.0001f)
+            spawnFacing = Vector3.forward;
+    }
 
-	private void Update()
-	{
+    private void Update()
+    {
 		RaycastHit hit = default;
 		if (head == null) return;
 		Vector3 pos = head.position;
