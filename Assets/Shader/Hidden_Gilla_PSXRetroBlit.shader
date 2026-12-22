@@ -23,6 +23,8 @@ Shader "Hidden/Gilla/PSXRetroBlit"
             float _ColorLevels;
             float _DitherStrength;
             float _ScanlineStrength;
+            float _AffineWarpStrength;
+            float _AffineWarpSpeed;
 
             float Bayer4(float2 p)
             {
@@ -44,6 +46,19 @@ Shader "Hidden/Gilla/PSXRetroBlit"
                 float2 dimensions = max(_ScreenParams.xy / max(_PixelScale, 1.0), 1.0);
                 float2 pixel = floor(input.texcoord * dimensions);
                 float2 uv = (pixel + 0.5) / dimensions;
+
+                // A restrained PS1-style affine texture wobble. The distortion is
+                // quantized to the low-resolution pixel grid so it feels like
+                // unstable texture mapping rather than modern lens distortion.
+                float2 centered = uv - 0.5;
+                float phase = _Time.y * _AffineWarpSpeed;
+                float horizontalWarp = sin((uv.y * 18.0) + phase) * 0.65
+                                     + sin((uv.y * 7.0) - phase * 0.55) * 0.35;
+                float verticalWarp = sin((uv.x * 11.0) - phase * 0.7) * 0.25;
+                uv.x += horizontalWarp * _AffineWarpStrength * (0.35 + abs(centered.y));
+                uv.y += verticalWarp * _AffineWarpStrength * 0.35;
+                uv = clamp(uv, 0.001, 0.999);
+
                 half4 color = SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_LinearClamp, uv, _BlitMipLevel);
 
                 float dither = Bayer4(pixel) * _DitherStrength / max(_ColorLevels, 1.0);
