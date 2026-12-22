@@ -318,32 +318,53 @@ public sealed class GillaQuestLobbyMenu : MonoBehaviour
     {
         InputDevice right = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
         if (!right.isValid) return;
+
         bool trigger = false;
         if (!right.TryGetFeatureValue(CommonUsages.triggerButton, out trigger)) return;
-        if (trigger && !triggerWasDown)
+
+        if (trigger && !triggerWasDown && canvas != null && graphicRaycaster != null &&
+            EventSystem.current != null && viewCamera != null)
         {
             Vector3 origin;
             Quaternion rotation;
             if (GetRightControllerPose(right, out origin, out rotation))
             {
+                // Intersect the controller ray with the menu's world-space plane.
+                // This avoids depending on a physics collider being hit first.
                 Ray ray = new Ray(origin, rotation * Vector3.forward);
-                if (Physics.Raycast(ray, out RaycastHit hit, 4f) && hit.collider != null &&
-                    hit.collider.gameObject == canvas.gameObject)
+                Plane menuPlane = new Plane(canvas.transform.forward, canvas.transform.position);
+                float distance;
+                if (menuPlane.Raycast(ray, out distance) && distance >= 0f && distance <= 5f)
                 {
-                    Vector3 screen = viewCamera.WorldToScreenPoint(hit.point);
-                    var pointer = new PointerEventData(EventSystem.current) { position = new Vector2(screen.x, screen.y) };
+                    Vector3 worldHit = ray.GetPoint(distance);
+                    Vector2 screenPoint = RectTransformUtility.WorldToScreenPoint(viewCamera, worldHit);
+                    var pointer = new PointerEventData(EventSystem.current)
+                    {
+                        position = screenPoint,
+                        button = PointerEventData.InputButton.Left,
+                        clickCount = 1
+                    };
+
                     var results = new List<RaycastResult>();
                     graphicRaycaster.Raycast(pointer, results);
                     if (results.Count > 0)
                     {
-                        var target = results[0].gameObject;
-                        ExecuteEvents.Execute(target, pointer, ExecuteEvents.pointerDownHandler);
-                        ExecuteEvents.Execute(target, pointer, ExecuteEvents.pointerUpHandler);
-                        ExecuteEvents.Execute(target, pointer, ExecuteEvents.pointerClickHandler);
+                        GameObject target = results[0].gameObject;
+                        pointer.pointerCurrentRaycast = results[0];
+                        pointer.pointerPressRaycast = results[0];
+                        GameObject pressed = ExecuteEvents.ExecuteHierarchy(
+                            target, pointer, ExecuteEvents.pointerDownHandler);
+                        if (pressed == null) pressed = target;
+                        pointer.pointerPress = pressed;
+                        pointer.rawPointerPress = target;
+                        pointer.eligibleForClick = true;
+                        ExecuteEvents.Execute(pressed, pointer, ExecuteEvents.pointerUpHandler);
+                        ExecuteEvents.Execute(pressed, pointer, ExecuteEvents.pointerClickHandler);
+                        pointer.eligibleForClick = false;
+                        pointer.pointerPress = null;
                     }
                 }
             }
         }
         triggerWasDown = trigger;
-    }
-}
+    }}
