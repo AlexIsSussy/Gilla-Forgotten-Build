@@ -107,12 +107,8 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
         var ceilingMat = MakeMaterial("Rough Concrete Ceiling", new Color(0.72f, 0.73f, 0.70f), concreteTexture);
         var lampMat = MakeMaterial("Maze Fluorescent", new Color(0.62f, 0.68f, 0.58f), null, true);
 
-        // Keep the original player spawn inside a dedicated safe lobby.
-        // The maze begins beyond the lobby and connects through one corridor.
-        BuildSafeLobby(root.transform, playerPosition, concrete, floorMat, ceilingMat, lampMat);
-
-        const float MazeOffset = 16f;
-        var mazeCenter = playerPosition + Vector3.forward * MazeOffset;
+        // The maze is the entire playable map. There is no lobby or entrance room.
+        var mazeCenter = playerPosition;
         var origin = new Vector3(
             mazeCenter.x - (Size / 2) * Cell,
             playerPosition.y,
@@ -202,6 +198,17 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
             light.range = 8.5f;
             light.shadows = LightShadows.None;
         }
+
+        // Spawn at a random clear cell center inside the maze.
+        int spawnX = Random.Range(0, Size);
+        int spawnZ = Random.Range(0, Size);
+        Vector3 randomSpawn = origin + new Vector3((spawnX + 0.5f) * Cell, 0.02f, (spawnZ + 0.5f) * Cell);
+        Vector3 randomFacing = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
+        if (!GillaTeleport.To(randomSpawn, randomFacing))
+            playerTransform.position = randomSpawn + Vector3.up * 1.45f;
+        var fallRespawn = playerTransform.GetComponent<FallRespawn>();
+        if (fallRespawn != null)
+            fallRespawn.SetSpawn(randomSpawn, randomFacing);
 
         // A local analog-horror stalker navigates the same carved passages as the player.
         var monsterObject = new GameObject("Gilla_Analog_Broadcast_Monster");
