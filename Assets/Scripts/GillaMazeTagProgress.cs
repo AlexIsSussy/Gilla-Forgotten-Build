@@ -47,7 +47,7 @@ public sealed class GillaMazeTagProgress : MonoBehaviour
             Vector3.Distance(playerRoot.position, exitApproach) < 2.4f)
         {
             enteredCompletionRoom = true;
-            GillaTeleport.To(completionRoomCenter + Vector3.up * 1.45f, Vector3.back);
+            GillaTeleport.To(completionRoomCenter + Vector3.up * 1.45f, Vector3.forward);
             playerRoot.position = completionRoomCenter + Vector3.up * 1.45f;
         }
         RefreshCounter();
