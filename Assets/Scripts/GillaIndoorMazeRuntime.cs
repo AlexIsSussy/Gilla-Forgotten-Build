@@ -245,7 +245,7 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
 
         var tagProgressObject = new GameObject("Gilla_Maze_Tag_Progress");
         tagProgressObject.transform.SetParent(root.transform, true);
-        tagProgressObject.AddComponent<GillaMazeTagProgress>().Initialize(playerTransform, exitCollider, exitRenderer);
+        tagProgressObject.AddComponent<GillaMazeTagProgress>().Initialize(playerTransform, exitCollider, exitRenderer, exitCenter + Vector3.right * 16f);
 
         // A local analog-horror stalker navigates the same carved passages as the player.
         var monsterObject = new GameObject("Gilla_Analog_Broadcast_Monster");
