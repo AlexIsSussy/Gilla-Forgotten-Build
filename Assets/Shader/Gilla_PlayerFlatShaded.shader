@@ -52,6 +52,7 @@ Shader "Gilla/PSX/Player Flat Shaded"
                 float2 uvBase : TEXCOORD1;
                 float2 uvLegacy : TEXCOORD2;
                 half fog : TEXCOORD3;
+                FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC;
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -80,11 +81,11 @@ Shader "Gilla/PSX/Player Flat Shaded"
                 // Derivatives create one normal per visible triangle, giving the existing mesh
                 // a faceted low-poly appearance without changing its geometry or skinning.
                 half3 normalWS = normalize(cross(ddy(input.positionWS), ddx(input.positionWS)));
-                normalWS *= IS_FRONT_VFACE(input.positionCS, true, false) ? 1.0h : -1.0h;
+                normalWS *= IS_FRONT_VFACE(input.face, 1.0h, -1.0h);
 
                 Light mainLight = GetMainLight();
                 half ndotl = saturate(dot(normalWS, normalize(mainLight.direction)));
-                half lighting = 0.32h + ndotl * mainLight.color.r * 0.68h;
+                half3 lighting = half3(0.32h, 0.32h, 0.32h) + ndotl * mainLight.color * 0.68h;
                 half3 lit = albedo.rgb * lighting;
                 lit = MixFog(lit, input.fog);
                 return half4(lit, albedo.a);
