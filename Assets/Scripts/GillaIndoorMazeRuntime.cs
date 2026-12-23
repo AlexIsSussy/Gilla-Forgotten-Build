@@ -595,6 +595,9 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
     private Canvas warningCanvas;
     private Text warningText;
     private bool warningVisible;
+    private bool speechHunt;
+    private float speechCheckTimer;
+    private readonly float[] speechSamples = new float[128];
     private const float WarningShowDistance = 14f;
     private const float WarningHideDistance = 17f;
 
@@ -775,6 +778,37 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
             warningText.enabled = warningVisible;
     }
 
+    private void DetectPlayerSpeech()
+    {
+        speechCheckTimer -= Time.deltaTime;
+        if (speechCheckTimer > 0f || speechHunt) return;
+        speechCheckTimer = 0.12f;
+
+        // Read a short output window from remote Photon Voice playback. This
+        // detects voice activity only; it does not record or save the samples.
+        for (int i = 0; i < NetworkApe.All.Count; i++)
+        {
+            NetworkApe speaker = NetworkApe.All[i];
+            if (speaker == null || speaker == NetworkApe.Local || speaker.VoiceOut == null ||
+                !speaker.VoiceOut.isActiveAndEnabled || !speaker.VoiceOut.isPlaying) continue;
+
+            speaker.VoiceOut.GetOutputData(speechSamples, 0);
+            float energy = 0f;
+            for (int sample = 0; sample < speechSamples.Length; sample++)
+                energy += speechSamples[sample] * speechSamples[sample];
+            float rms = Mathf.Sqrt(energy / speechSamples.Length);
+            if (rms > 0.018f)
+            {
+                speechHunt = true;
+                fleeing = false;
+                warningVisible = false;
+                if (warningText != null) warningText.enabled = false;
+                Debug.Log("[Gilla Mimic] Voice activity detected. The Mimic is hunting.");
+                return;
+            }
+        }
+    }
+
     private void AnimateMonster(float deltaTime)
     {
         if (grinnerAnimator == null) return;
@@ -808,6 +842,17 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
         if (player == null || passages == null) return;
 
         UpdateListeningWarning();
+        DetectPlayerSpeech();
+
+        // The Mimic freezes while the warning is visible, as if it is listening.
+        // Once it hears speech, the hunt is permanent for this round.
+        if (warningVisible && !speechHunt)
+        {
+            movingThisFrame = false;
+            isRunning = false;
+            AnimateMonster(Time.deltaTime);
+            return;
+        }
 
         repathTimer -= Time.deltaTime;
         if (repathTimer <= 0f)
@@ -887,6 +932,28 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
             footstepTimer = 0.15f;
             if (toPlayer.sqrMagnitude > 0.01f)
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(toPlayer), Time.deltaTime * 3f);
+            AnimateMonster(Time.deltaTime);
+            return;
+        }
+
+        if (speechHunt)
+        {
+            isRunning = true;
+            Vector3 chaseDelta = player.position - transform.position;
+            chaseDelta.y = 0f;
+            if (chaseDelta.sqrMagnitude > 0.01f)
+            {
+                Vector3 chaseDirection = chaseDelta.normalized;
+                transform.position += chaseDirection * (6.2f * Time.deltaTime);
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(chaseDirection), Time.deltaTime * 8f);
+                movingThisFrame = true;
+            }
+            footstepTimer -= Time.deltaTime;
+            if (footstepTimer <= 0f)
+            {
+                movementAudio.PlayOneShot(runStepClip, 1f);
+                footstepTimer = 0.28f;
+            }
             AnimateMonster(Time.deltaTime);
             return;
         }
