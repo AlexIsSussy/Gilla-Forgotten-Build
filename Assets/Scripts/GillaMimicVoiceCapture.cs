@@ -175,7 +175,7 @@ public sealed class GillaMimicVoiceCapture : MonoBehaviour
     public static void SetLocalConsent(bool allow)
     {
         if (NetworkApe.Local == null || NetworkApe.Local.Object == null) return;
-        NetworkApe.Local.RPC_SetMimicVoiceConsent(allow);
+        NetworkApe.Local.SetLocalMimicVoiceConsent(allow);
     }
 }
 
