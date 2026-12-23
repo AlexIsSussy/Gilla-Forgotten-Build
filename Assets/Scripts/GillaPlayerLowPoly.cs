@@ -55,7 +55,7 @@ public sealed class GillaPlayerLowPoly : MonoBehaviour
                 changed = true;
             }
 
-            if (changed) renderer.materials = replacements;
+            if (changed) renderer.sharedMaterials = replacements;
         }
         applied = true;
     }
