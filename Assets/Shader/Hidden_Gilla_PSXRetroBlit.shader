@@ -52,9 +52,11 @@ Shader "Hidden/Gilla/PSXRetroBlit"
                 // unstable texture mapping rather than modern lens distortion.
                 float2 centered = uv - 0.5;
                 float phase = _Time.y * _AffineWarpSpeed;
-                float horizontalWarp = sin((uv.y * 18.0) + phase) * 0.65
-                                     + sin((uv.y * 7.0) - phase * 0.55) * 0.35;
-                float verticalWarp = sin((uv.x * 11.0) - phase * 0.7) * 0.25;
+                float horizontalWarp = sin((uv.y * 18.0) + phase) * 0.72
+                                     + sin((uv.y * 7.0) - phase * 0.55) * 0.48
+                                     + sin((uv.y * 31.0) + phase * 1.7) * 0.18;
+                float verticalWarp = sin((uv.x * 11.0) - phase * 0.7) * 0.42
+                                     + sin((uv.x * 23.0) + phase * 1.15) * 0.12;
                 uv.x += horizontalWarp * _AffineWarpStrength * (0.35 + abs(centered.y));
                 uv.y += verticalWarp * _AffineWarpStrength * 0.35;
                 uv = clamp(uv, 0.001, 0.999);
