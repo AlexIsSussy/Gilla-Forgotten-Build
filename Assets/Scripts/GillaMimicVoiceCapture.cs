@@ -26,6 +26,7 @@ public sealed class GillaMimicVoiceCapture : MonoBehaviour
     private float stopAt;
     private float nextStartAt;
     private bool started;
+    private GameObject recordingIndicator;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void StartRuntime()
@@ -59,12 +60,26 @@ public sealed class GillaMimicVoiceCapture : MonoBehaviour
         playback.Play();
     }
 
-    private void Configure(NetworkApe player, AudioSource source)
+    public void Initialize(NetworkApe player)
     {
         owner = player;
         playerId = player.PlayerId;
         sampleRate = AudioSettings.outputSampleRate;
+        AudioSource source = GetComponent<AudioSource>();
         if (source != null && source.clip != null) sampleRate = source.clip.frequency;
+        if (owner.head != null)
+        {
+            recordingIndicator = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            recordingIndicator.name = "MimicVoiceRecordingIndicator";
+            recordingIndicator.transform.SetParent(owner.head, false);
+            recordingIndicator.transform.localPosition = new Vector3(0f, 0.28f, 0f);
+            recordingIndicator.transform.localScale = Vector3.one * 0.045f;
+            Collider markerCollider = recordingIndicator.GetComponent<Collider>();
+            if (markerCollider != null) Destroy(markerCollider);
+            Renderer markerRenderer = recordingIndicator.GetComponent<Renderer>();
+            if (markerRenderer != null) markerRenderer.material.color = Color.red;
+            recordingIndicator.SetActive(false);
+        }
         if (Active.TryGetValue(playerId, out GillaMimicVoiceCapture previous) && previous != this)
             Destroy(previous);
         Active[playerId] = this;
@@ -84,6 +99,7 @@ public sealed class GillaMimicVoiceCapture : MonoBehaviour
         {
             lock (gate) samples.Clear();
             recording = true;
+            if (recordingIndicator != null) recordingIndicator.SetActive(true);
             stopAt = Time.time + ClipSeconds;
             channels = 1;
         }
@@ -91,6 +107,7 @@ public sealed class GillaMimicVoiceCapture : MonoBehaviour
         if (recording && Time.time >= stopAt)
         {
             recording = false;
+            if (recordingIndicator != null) recordingIndicator.SetActive(false);
             SaveClip();
             nextStartAt = Time.time + Random.Range(MinGapSeconds, MaxGapSeconds);
         }
@@ -139,12 +156,14 @@ public sealed class GillaMimicVoiceCapture : MonoBehaviour
     private void StopCapture()
     {
         recording = false;
+        if (recordingIndicator != null) recordingIndicator.SetActive(false);
         lock (gate) samples.Clear();
     }
 
     private void OnDestroy()
     {
         StopCapture();
+        if (recordingIndicator != null) Destroy(recordingIndicator);
         if (Active.TryGetValue(playerId, out GillaMimicVoiceCapture current) && current == this)
             Active.Remove(playerId);
         foreach (AudioClip clip in clips)
@@ -171,7 +190,7 @@ public sealed class GillaMimicVoiceCaptureManager : MonoBehaviour
             AudioSource voice = player.VoiceOut;
             if (voice == null || voice.GetComponent<GillaMimicVoiceCapture>() != null) continue;
             GillaMimicVoiceCapture capture = voice.gameObject.AddComponent<GillaMimicVoiceCapture>();
-            capture.SendMessage("Configure", player, SendMessageOptions.DontRequireReceiver);
+            capture.Initialize(player);
         }
     }
 }
