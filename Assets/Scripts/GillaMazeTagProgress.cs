@@ -178,11 +178,12 @@ public sealed class GillaMazeTagProgress : MonoBehaviour
         if (cameras.Length > 0) anchor = cameras[0].transform;
         var counter = new GameObject("Maze Tag Counter");
         counter.transform.SetParent(anchor, false);
-        counter.transform.localPosition = new Vector3(0f, -0.18f, 0.72f);
+        // Small bilingual HUD counter in the upper-left corner of the headset view.
+        counter.transform.localPosition = new Vector3(-0.31f, 0.22f, 0.72f);
         counterText = counter.AddComponent<TextMesh>();
         counterText.anchor = TextAnchor.MiddleCenter;
-        counterText.alignment = TextAlignment.Center;
-        counterText.characterSize = 0.035f;
+        counterText.alignment = TextAlignment.Left;
+        counterText.characterSize = 0.022f;
         counterText.fontSize = 64;
         counterText.color = new Color(0.88f, 0.9f, 0.82f);
         counterText.richText = false;
@@ -191,6 +192,6 @@ public sealed class GillaMazeTagProgress : MonoBehaviour
     private void RefreshCounter()
     {
         if (counterText == null) return;
-        counterText.text = unlocked ? "TAGS: 15 / 15  -  EXIT OPEN" : "TAGS: " + tags + " / " + TagsRequired;
+        counterText.text = unlocked ? "МЕТКИ / TAGS: 15/15 - EXIT OPEN" : "МЕТКИ / TAGS: " + tags + "/" + TagsRequired;
     }
 }
