@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 
 ///
@@ -591,6 +592,11 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
     private Vector3 fleeFrom;
     private Vector2Int fleeTargetCell;
     private bool killedLocalPlayer;
+    private Canvas warningCanvas;
+    private Text warningText;
+    private bool warningVisible;
+    private const float WarningShowDistance = 14f;
+    private const float WarningHideDistance = 17f;
 
     public void Initialize(Transform playerTransform, Vector3 origin, bool[,,] openings, Vector2Int startCell)
     {
@@ -720,6 +726,55 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
         return pivot;
     }
 
+    private void UpdateListeningWarning()
+    {
+        Camera playerCamera = Camera.main;
+        if (playerCamera == null) return;
+
+        if (warningCanvas == null)
+        {
+            var canvasObject = new GameObject("Mimic Listening Warning");
+            canvasObject.transform.SetParent(playerCamera.transform, false);
+            canvasObject.transform.localPosition = new Vector3(0f, -0.16f, 1.15f);
+            canvasObject.transform.localRotation = Quaternion.identity;
+            warningCanvas = canvasObject.AddComponent<Canvas>();
+            warningCanvas.renderMode = RenderMode.WorldSpace;
+            warningCanvas.worldCamera = playerCamera;
+            warningCanvas.sortingOrder = 50;
+
+            var rect = warningCanvas.GetComponent<RectTransform>();
+            rect.sizeDelta = new Vector2(760f, 150f);
+            rect.localScale = Vector3.one * 0.00115f;
+
+            var textObject = new GameObject("Bilingual Warning Text");
+            textObject.transform.SetParent(canvasObject.transform, false);
+            var textRect = textObject.AddComponent<RectTransform>();
+            textRect.anchorMin = Vector2.zero;
+            textRect.anchorMax = Vector2.one;
+            textRect.offsetMin = Vector2.zero;
+            textRect.offsetMax = Vector2.zero;
+
+            warningText = textObject.AddComponent<Text>();
+            warningText.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            warningText.fontSize = 48;
+            warningText.alignment = TextAnchor.MiddleCenter;
+            warningText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            warningText.verticalOverflow = VerticalWrapMode.Overflow;
+            warningText.color = new Color(0.92f, 0.88f, 0.78f, 1f);
+            warningText.text = "DONT SPEAK. IT IS LISTENING\nНЕ ГОВОРИ. ОНО СЛУШАЕТ.";
+            warningText.enabled = false;
+        }
+
+        float distance = Vector3.Distance(player.position, transform.position);
+        if (!warningVisible && distance <= WarningShowDistance)
+            warningVisible = true;
+        else if (warningVisible && distance >= WarningHideDistance)
+            warningVisible = false;
+
+        if (warningText != null)
+            warningText.enabled = warningVisible;
+    }
+
     private void AnimateMonster(float deltaTime)
     {
         if (grinnerAnimator == null) return;
@@ -751,6 +806,8 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
     private void Update()
     {
         if (player == null || passages == null) return;
+
+        UpdateListeningWarning();
 
         repathTimer -= Time.deltaTime;
         if (repathTimer <= 0f)
