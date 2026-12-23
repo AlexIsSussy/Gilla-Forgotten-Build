@@ -836,18 +836,37 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
         float bestDistance = -1f;
         int[] dx = { 0, 1, 0, -1 };
         int[] dz = { 1, 0, -1, 0 };
-        for (int direction = 0; direction < 4; direction++)
+        int[,] depth = new int[MazeSize, MazeSize];
+        bool[,] visited = new bool[MazeSize, MazeSize];
+        var queue = new System.Collections.Generic.Queue<Vector2Int>();
+        queue.Enqueue(currentCell);
+        visited[currentCell.x, currentCell.y] = true;
+
+        // Search up to five connected passages so the Mimic has room to retreat.
+        while (queue.Count > 0)
         {
-            if (!passages[currentCell.x, currentCell.y, direction]) continue;
-            int nx = currentCell.x + dx[direction];
-            int nz = currentCell.y + dz[direction];
-            if (nx < 0 || nx >= MazeSize || nz < 0 || nz >= MazeSize) continue;
-            Vector3 candidate = CellCenter(new Vector2Int(nx, nz));
-            float distance = (candidate - lightPosition).sqrMagnitude;
-            if (distance > bestDistance)
+            Vector2Int cell = queue.Dequeue();
+            int steps = depth[cell.x, cell.y];
+            if (steps >= 2)
             {
-                bestDistance = distance;
-                fleeTargetCell = new Vector2Int(nx, nz);
+                float distance = (CellCenter(cell) - lightPosition).sqrMagnitude;
+                if (distance > bestDistance)
+                {
+                    bestDistance = distance;
+                    fleeTargetCell = cell;
+                }
+            }
+            if (steps >= 5) continue;
+
+            for (int direction = 0; direction < 4; direction++)
+            {
+                int nx = cell.x + dx[direction];
+                int nz = cell.y + dz[direction];
+                if (nx < 0 || nx >= MazeSize || nz < 0 || nz >= MazeSize ||
+                    visited[nx, nz] || !passages[cell.x, cell.y, direction]) continue;
+                visited[nx, nz] = true;
+                depth[nx, nz] = steps + 1;
+                queue.Enqueue(new Vector2Int(nx, nz));
             }
         }
     }
