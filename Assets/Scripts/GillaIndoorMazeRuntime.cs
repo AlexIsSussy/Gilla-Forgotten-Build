@@ -360,7 +360,10 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
             new Vector3(thickness, height, hallLength), wallMat);
         CreateBlock(root, "Maze Entrance Hall Right", spawn + new Vector3(doorway * 0.5f, height * 0.5f, hallCenter),
             new Vector3(thickness, height, hallLength), wallMat);
-
+        CreateBlock(root, "Maze Entrance Hall Floor", spawn + new Vector3(0f, -0.16f, hallCenter),
+            new Vector3(doorway + 0.45f, 0.32f, hallLength), floorMat);
+        CreateBlock(root, "Maze Entrance Hall Ceiling", spawn + new Vector3(0f, height + 0.18f, hallCenter),
+            new Vector3(doorway + 0.45f, 0.28f, hallLength), ceilingMat);
 
         var lobbyLightObject = new GameObject("Safe Lobby Light");
         lobbyLightObject.transform.SetParent(root, false);
