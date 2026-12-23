@@ -26,7 +26,7 @@ public sealed class GillaPlayerLowPoly : MonoBehaviour
     {
         if (avatar == null || applied) return;
         avatarRoot = avatar.transform;
-        flatShader = flatShader != null ? flatShader : Shader.Find("Gilla/PSX/Player Flat Shaded");
+        flatShader = flatShader != null ? flatShader : Resources.Load<Shader>("Gilla_PlayerFlatShaded");
         if (flatShader == null)
         {
             Debug.LogWarning("[Gilla PSX] Flat-shading shader not found; player materials were left unchanged.");
@@ -68,11 +68,21 @@ public sealed class GillaPlayerLowPoly : MonoBehaviour
         if (texture != null)
         {
             result.SetTexture("_BaseMap", texture);
-            result.SetTexture("_MainTex", texture);
+            result.SetTexture("_MainTex", null);
         }
 
         Color tint = GetColor(source, "_BaseColor", "_Color", "_BaseColour");
         result.SetColor("_BaseColor", tint);
+        if (source.HasProperty("_BaseMap"))
+        {
+            result.SetTextureScale("_BaseMap", source.GetTextureScale("_BaseMap"));
+            result.SetTextureOffset("_BaseMap", source.GetTextureOffset("_BaseMap"));
+        }
+        else if (source.HasProperty("_MainTex"))
+        {
+            result.SetTextureScale("_BaseMap", source.GetTextureScale("_MainTex"));
+            result.SetTextureOffset("_BaseMap", source.GetTextureOffset("_MainTex"));
+        }
         result.SetColor("_Color", Color.white);
 
         if (source.HasProperty("_Cutoff"))
