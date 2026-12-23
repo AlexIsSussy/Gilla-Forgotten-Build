@@ -513,6 +513,14 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
     private float animationPhase;
     private bool movingThisFrame;
     private Animator grinnerAnimator;
+    private Transform baseMonsterVisual;
+    private Transform stolenVisual;
+    private TextMesh stolenNameLabel;
+    private bool fleeing;
+    private float fleeUntil;
+    private Vector3 fleeFrom;
+    private Vector2Int fleeTargetCell;
+    private bool killedLocalPlayer;
 
     public void Initialize(Transform playerTransform, Vector3 origin, bool[,,] openings, Vector2Int startCell)
     {
@@ -532,6 +540,7 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
         {
             GameObject grinner = Instantiate(grinnerPrefab, transform);
             grinner.name = "Original Grinner - Blackout";
+            baseMonsterVisual = grinner.transform;
             grinner.transform.localPosition = Vector3.zero;
             grinner.transform.localRotation = Quaternion.identity;
             grinner.transform.localScale = Vector3.one;
@@ -685,6 +694,58 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
         toPlayer.y = 0f;
         float playerDistance = toPlayer.magnitude;
 
+        if (stolenNameLabel != null && Camera.main != null)
+            stolenNameLabel.transform.LookAt(Camera.main.transform);
+
+        // A visible flashlight beam makes the Mimic retreat through an open maze passage.
+        Light flashlight = FindFlashlightOnMonster();
+        if (flashlight != null)
+        {
+            fleeing = true;
+            fleeUntil = Time.time + 4.5f;
+            fleeFrom = flashlight.transform.position;
+            ChooseFleeCell(fleeFrom);
+            RebuildRoute();
+        }
+
+        if (fleeing && Time.time >= fleeUntil)
+        {
+            fleeing = false;
+            RebuildRoute();
+        }
+
+        // Touching the local player is the Mimic's kill condition.
+        if (!killedLocalPlayer && playerDistance <= 1.25f)
+        {
+            KillLocalPlayer();
+            return;
+        }
+
+        if (fleeing)
+        {
+            if (routeIndex < route.Count)
+            {
+                Vector3 escapePoint = CellCenter(route[routeIndex]);
+                Vector3 escapeDelta = escapePoint - transform.position;
+                escapeDelta.y = 0f;
+                if (escapeDelta.magnitude < 0.15f)
+                {
+                    currentCell = route[routeIndex];
+                    routeIndex++;
+                }
+                else
+                {
+                    Vector3 escapeDirection = escapeDelta.normalized;
+                    transform.position += escapeDirection * (5.2f * Time.deltaTime);
+                    transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(escapeDirection), Time.deltaTime * 8f);
+                    movingThisFrame = true;
+                }
+            }
+            isRunning = true;
+            AnimateMonster(Time.deltaTime);
+            return;
+        }
+
         // A nearby player causes a short, harsh radio-feedback burst, with a cooldown.
         distortionTimer -= Time.deltaTime;
         if (playerDistance < 5.5f && distortionTimer <= 0f)
@@ -734,14 +795,155 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
         AnimateMonster(Time.deltaTime);
     }
 
+    private Light FindFlashlightOnMonster()
+    {
+        Light[] lights = FindObjectsOfType<Light>(true);
+        NetworkApe local = NetworkApe.Local;
+        for (int i = 0; i < lights.Length; i++)
+        {
+            Light candidate = lights[i];
+            if (candidate == null || !candidate.enabled || !candidate.gameObject.activeInHierarchy ||
+                candidate.type != LightType.Spot || candidate.intensity <= 0.05f) continue;
+
+            bool belongsToPlayer = candidate.transform.IsChildOf(player);
+            if (local != null)
+            {
+                if (local.head != null && candidate.transform.IsChildOf(local.head)) belongsToPlayer = true;
+                if (local.leftHand != null && candidate.transform.IsChildOf(local.leftHand)) belongsToPlayer = true;
+                if (local.rightHand != null && candidate.transform.IsChildOf(local.rightHand)) belongsToPlayer = true;
+            }
+            if (!belongsToPlayer) continue;
+
+            Vector3 target = transform.position + Vector3.up * 0.9f;
+            Vector3 toMonster = target - candidate.transform.position;
+            float distance = toMonster.magnitude;
+            if (distance > candidate.range || distance < 0.1f) continue;
+            if (Vector3.Angle(candidate.transform.forward, toMonster) > candidate.spotAngle * 0.55f) continue;
+
+            RaycastHit hit;
+            if (Physics.Raycast(candidate.transform.position, toMonster.normalized, out hit, distance))
+            {
+                if (!hit.transform.IsChildOf(transform)) continue;
+            }
+            return candidate;
+        }
+        return null;
+    }
+
+    private void ChooseFleeCell(Vector3 lightPosition)
+    {
+        fleeTargetCell = currentCell;
+        float bestDistance = -1f;
+        int[] dx = { 0, 1, 0, -1 };
+        int[] dz = { 1, 0, -1, 0 };
+        for (int direction = 0; direction < 4; direction++)
+        {
+            if (!passages[currentCell.x, currentCell.y, direction]) continue;
+            int nx = currentCell.x + dx[direction];
+            int nz = currentCell.y + dz[direction];
+            if (nx < 0 || nx >= MazeSize || nz < 0 || nz >= MazeSize) continue;
+            Vector3 candidate = CellCenter(new Vector2Int(nx, nz));
+            float distance = (candidate - lightPosition).sqrMagnitude;
+            if (distance > bestDistance)
+            {
+                bestDistance = distance;
+                fleeTargetCell = new Vector2Int(nx, nz);
+            }
+        }
+    }
+
+    private void KillLocalPlayer()
+    {
+        NetworkApe victim = NetworkApe.Local;
+        if (victim == null || victim.Object == null || !victim.Object.IsValid) return;
+
+        killedLocalPlayer = true;
+        Debug.Log("[Gilla Mimic] The Mimic caught the local player. Broadcasting stolen identity.");
+        victim.RPC_MimicStoleIdentity(victim.PlayerId, transform.position);
+        if (distortionClip != null)
+            movementAudio.PlayOneShot(distortionClip, 1f);
+        StartCoroutine(CloseGameAfterDeath());
+    }
+
+    private System.Collections.IEnumerator CloseGameAfterDeath()
+    {
+        yield return new WaitForSeconds(2.5f);
+        // Cleanly leave the game after the death beat; this is not a crash.
+        Application.Quit();
+    }
+
+    public static void ApplyStolenIdentity(int playerId, Vector3 mimicPosition)
+    {
+        GillaAnalogBroadcastMonster[] monsters = FindObjectsOfType<GillaAnalogBroadcastMonster>(true);
+        for (int i = 0; i < monsters.Length; i++)
+        {
+            if (monsters[i] != null)
+                monsters[i].AdoptIdentity(playerId, mimicPosition);
+        }
+    }
+
+    private void AdoptIdentity(int playerId, Vector3 mimicPosition)
+    {
+        NetworkApe victim = null;
+        for (int i = 0; i < NetworkApe.All.Count; i++)
+        {
+            NetworkApe candidate = NetworkApe.All[i];
+            if (candidate != null && candidate.PlayerId == playerId)
+            {
+                victim = candidate;
+                break;
+            }
+        }
+        if (victim == null || victim.ape == null) return;
+
+        if (stolenVisual != null) Destroy(stolenVisual.gameObject);
+        if (stolenNameLabel != null) Destroy(stolenNameLabel.gameObject);
+        if (baseMonsterVisual != null) baseMonsterVisual.gameObject.SetActive(false);
+
+        GameObject copy = Instantiate(victim.ape, transform);
+        copy.name = "Mimic Stolen Identity - " + victim.PlayerName;
+        stolenVisual = copy.transform;
+        stolenVisual.localPosition = Vector3.zero;
+        stolenVisual.localRotation = Quaternion.identity;
+        stolenVisual.localScale = victim.ape.transform.localScale;
+        stolenVisual.gameObject.SetActive(true);
+
+        foreach (MonoBehaviour behaviour in copy.GetComponentsInChildren<MonoBehaviour>(true))
+            behaviour.enabled = false;
+        foreach (Collider collider in copy.GetComponentsInChildren<Collider>(true))
+            collider.enabled = false;
+        foreach (AudioSource source in copy.GetComponentsInChildren<AudioSource>(true))
+            source.enabled = false;
+        foreach (Rigidbody body in copy.GetComponentsInChildren<Rigidbody>(true))
+        {
+            body.isKinematic = true;
+            body.detectCollisions = false;
+        }
+
+        GameObject labelObject = new GameObject("Mimic Stolen Player Name");
+        labelObject.transform.SetParent(stolenVisual, false);
+        labelObject.transform.localPosition = Vector3.up * 2.1f;
+        stolenNameLabel = labelObject.AddComponent<TextMesh>();
+        stolenNameLabel.text = string.IsNullOrEmpty(victim.PlayerName) ? "UNKNOWN" : victim.PlayerName;
+        stolenNameLabel.anchor = TextAnchor.MiddleCenter;
+        stolenNameLabel.alignment = TextAlignment.Center;
+        stolenNameLabel.characterSize = 0.12f;
+        stolenNameLabel.fontSize = 48;
+        stolenNameLabel.color = victim.FurColour;
+
+        transform.position = mimicPosition;
+        GillaMimicVoiceCapture.PlayForPlayer(playerId, mimicPosition);
+        Debug.Log("[Gilla Mimic] Adopted player identity: " + victim.PlayerName);
+    }
+
     private void RebuildRoute()
     {
         if (player == null) return;
 
-        Vector2Int target = entranceCell;
+        Vector2Int target = fleeing ? fleeTargetCell : entranceCell;
         Vector3 playerOffset = player.position - mazeOrigin;
         float entranceDepth = (entranceCell.y + 0.5f) * CellSize;
-        if (playerOffset.x >= 0f && playerOffset.z >= entranceDepth &&
+        if (!fleeing && playerOffset.x >= 0f && playerOffset.z >= entranceDepth &&
             playerOffset.x < MazeSize * CellSize && playerOffset.z < MazeSize * CellSize)
         {
             target = new Vector2Int(
