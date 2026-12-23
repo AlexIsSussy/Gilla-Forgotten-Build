@@ -1,0 +1,177 @@
+using System.Collections.Generic;
+using UnityEngine;
+using Fusion;
+
+/// <summary>
+/// Opt-in, short-burst cache for incoming Photon Voice playback.
+/// A player's clips are captured only when that player's replicated consent flag is true.
+/// </summary>
+public sealed class GillaMimicVoiceCapture : MonoBehaviour
+{
+    private const float ClipSeconds = 5f;
+    private const float MinGapSeconds = 24f;
+    private const float MaxGapSeconds = 65f;
+    private const int MaxClipsPerPlayer = 8;
+
+    private static readonly Dictionary<int, GillaMimicVoiceCapture> Active = new Dictionary<int, GillaMimicVoiceCapture>();
+    private static AudioSource playback;
+    private readonly object gate = new object();
+    private readonly List<float> samples = new List<float>(48000 * 5);
+    private readonly Queue<AudioClip> clips = new Queue<AudioClip>();
+    private NetworkApe owner;
+    private int playerId;
+    private int sampleRate = 48000;
+    private int channels = 1;
+    private bool recording;
+    private float stopAt;
+    private float nextStartAt;
+    private bool started;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void StartRuntime()
+    {
+        if (FindObjectOfType<GillaMimicVoiceCaptureManager>() != null) return;
+        var host = new GameObject("Gilla_Mimic_Voice_Capture");
+        DontDestroyOnLoad(host);
+        host.AddComponent<GillaMimicVoiceCaptureManager>();
+    }
+
+    public static void PlayForPlayer(int id, Vector3 position)
+    {
+        if (!Active.TryGetValue(id, out GillaMimicVoiceCapture recorder) || recorder == null) return;
+        AudioClip clip = recorder.TakeRandomClip();
+        if (clip == null) return;
+
+        if (playback == null)
+        {
+            var host = new GameObject("Gilla_Mimic_Stolen_Voice");
+            DontDestroyOnLoad(host);
+            playback = host.AddComponent<AudioSource>();
+            playback.spatialBlend = 1f;
+            playback.rolloffMode = AudioRolloffMode.Linear;
+            playback.minDistance = 1.5f;
+            playback.maxDistance = 22f;
+        }
+
+        playback.Stop();
+        playback.transform.position = position;
+        playback.clip = clip;
+        playback.Play();
+    }
+
+    private void Configure(NetworkApe player, AudioSource source)
+    {
+        owner = player;
+        playerId = player.PlayerId;
+        sampleRate = AudioSettings.outputSampleRate;
+        if (source != null && source.clip != null) sampleRate = source.clip.frequency;
+        if (Active.TryGetValue(playerId, out GillaMimicVoiceCapture previous) && previous != this)
+            Destroy(previous);
+        Active[playerId] = this;
+        nextStartAt = Time.time + Random.Range(5f, 18f);
+        started = true;
+    }
+
+    private void Update()
+    {
+        if (!started || owner == null || owner.Object == null || !owner.Object.IsValid || !owner.MimicVoiceConsent)
+        {
+            StopCapture();
+            return;
+        }
+
+        if (!recording && Time.time >= nextStartAt)
+        {
+            lock (gate) samples.Clear();
+            recording = true;
+            stopAt = Time.time + ClipSeconds;
+            channels = 1;
+        }
+
+        if (recording && Time.time >= stopAt)
+        {
+            recording = false;
+            SaveClip();
+            nextStartAt = Time.time + Random.Range(MinGapSeconds, MaxGapSeconds);
+        }
+    }
+
+    private void OnAudioFilterRead(float[] data, int channelCount)
+    {
+        if (!recording || data == null) return;
+        lock (gate)
+        {
+            channels = Mathf.Max(1, channelCount);
+            for (int i = 0; i < data.Length; i++) samples.Add(data[i]);
+        }
+    }
+
+    private void SaveClip()
+    {
+        float[] data;
+        lock (gate)
+        {
+            if (samples.Count < sampleRate / 4) return;
+            data = samples.ToArray();
+            samples.Clear();
+        }
+
+        int frameCount = data.Length / Mathf.Max(1, channels);
+        if (frameCount <= 0) return;
+        AudioClip clip = AudioClip.Create("MimicVoice_" + playerId, frameCount, channels, sampleRate, false);
+        clip.SetData(data, 0);
+        clips.Enqueue(clip);
+        while (clips.Count > MaxClipsPerPlayer)
+        {
+            AudioClip old = clips.Dequeue();
+            if (old != null) Destroy(old);
+        }
+        Debug.Log("[Gilla Mimic] Saved an opted-in player's five-second voice sample.");
+    }
+
+    private AudioClip TakeRandomClip()
+    {
+        if (clips.Count == 0) return null;
+        AudioClip[] choices = clips.ToArray();
+        return choices[Random.Range(0, choices.Length)];
+    }
+
+    private void StopCapture()
+    {
+        recording = false;
+        lock (gate) samples.Clear();
+    }
+
+    private void OnDestroy()
+    {
+        StopCapture();
+        if (Active.TryGetValue(playerId, out GillaMimicVoiceCapture current) && current == this)
+            Active.Remove(playerId);
+        foreach (AudioClip clip in clips)
+            if (clip != null) Destroy(clip);
+        clips.Clear();
+    }
+
+    public static void SetLocalConsent(bool allow)
+    {
+        if (NetworkApe.Local == null || NetworkApe.Local.Object == null) return;
+        NetworkApe.Local.RPC_SetMimicVoiceConsent(allow);
+    }
+}
+
+public sealed class GillaMimicVoiceCaptureManager : MonoBehaviour
+{
+    private void Update()
+    {
+        if (NetworkApe.All == null) return;
+        for (int i = 0; i < NetworkApe.All.Count; i++)
+        {
+            NetworkApe player = NetworkApe.All[i];
+            if (player == null || player.Object == null || !player.Object.IsValid || !player.MimicVoiceConsent) continue;
+            AudioSource voice = player.VoiceOut;
+            if (voice == null || voice.GetComponent<GillaMimicVoiceCapture>() != null) continue;
+            GillaMimicVoiceCapture capture = voice.gameObject.AddComponent<GillaMimicVoiceCapture>();
+            capture.SendMessage("Configure", player, SendMessageOptions.DontRequireReceiver);
+        }
+    }
+}
