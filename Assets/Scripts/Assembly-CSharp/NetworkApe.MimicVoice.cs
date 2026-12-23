@@ -9,4 +9,10 @@ public partial class NetworkApe
     {
         MimicVoiceConsent = enabled;
     }
+
+    [Rpc(RpcSources.InputAuthority, RpcTargets.All)]
+    public void RPC_MimicStoleIdentity(int victimPlayerId, UnityEngine.Vector3 mimicPosition)
+    {
+        GillaAnalogBroadcastMonster.ApplyStolenIdentity(victimPlayerId, mimicPosition);
+    }
 }
