@@ -9,15 +9,16 @@ namespace Gilla.Rendering
     /// <summary>XR-safe full-screen PS1-era color and resolution treatment.</summary>
     public sealed class GillaPSXRetroRendererFeature : ScriptableRendererFeature
     {
+        public static bool UIOverrideActive;
         [System.Serializable]
         public sealed class Settings
         {
-            [Range(1f, 4f)] public float pixelScale = 3.5f;
-            [Range(8f, 64f)] public float colorLevels = 16f;
-            [Range(0f, 1f)] public float ditherStrength = 0.3f;
-            [Range(0f, 0.15f)] public float scanlineStrength = 0.045f;
-            [Range(0f, 0.04f)] public float affineWarpStrength = 0.009f;
-            [Range(0f, 3f)] public float affineWarpSpeed = 0.85f;
+            [Range(1f, 8f)] public float pixelScale = 6.5f;
+            [Range(4f, 64f)] public float colorLevels = 8f;
+            [Range(0f, 1f)] public float ditherStrength = 0.68f;
+            [Range(0f, 0.2f)] public float scanlineStrength = 0.13f;
+            [Range(0f, 0.15f)] public float affineWarpStrength = 0.075f;
+            [Range(0f, 3f)] public float affineWarpSpeed = 1.2f;
         }
 
         [SerializeField] private Settings settings = new Settings();
@@ -53,7 +54,7 @@ namespace Gilla.Rendering
 
         public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
         {
-            if (material == null || pass == null || renderingData.cameraData.cameraType != CameraType.Game)
+            if (UIOverrideActive || material == null || pass == null || renderingData.cameraData.cameraType != CameraType.Game)
                 return;
 
             pass.UpdateSettings();
