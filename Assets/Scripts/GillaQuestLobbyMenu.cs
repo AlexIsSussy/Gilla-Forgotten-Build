@@ -297,7 +297,7 @@ public sealed class GillaQuestLobbyMenu : MonoBehaviour
             Plane menuPlane = new Plane(canvas.transform.forward, canvas.transform.position);
             float menuDistance;
             if (menuPlane.Raycast(new Ray(start, direction), out menuDistance) && menuDistance >= 0f && menuDistance <= 4f)
-                pointerEnd = start + direction * menuDistance;
+                pointerEnd = start + direction * Mathf.Max(0f, menuDistance - 0.025f);
             pointerLine.SetPosition(1, pointerEnd);
         }
     }
