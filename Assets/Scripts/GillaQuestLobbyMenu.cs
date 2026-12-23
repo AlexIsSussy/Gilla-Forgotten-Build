@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using UnityEngine.XR;
+using Gilla.Rendering;
 
 /// <summary>
 /// Quest quick menu: left Meta menu button toggles it; enter a five-character
@@ -67,7 +68,7 @@ public sealed class GillaQuestLobbyMenu : MonoBehaviour
         canvas = canvasObject.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.WorldSpace;
         canvas.worldCamera = viewCamera;
-        canvas.sortingOrder = 100;
+        canvas.sortingOrder = 500;
         var rect = canvas.GetComponent<RectTransform>();
         rect.sizeDelta = new Vector2(900f, 900f);
         canvasObject.transform.localScale = Vector3.one * 0.0011f;
@@ -80,7 +81,7 @@ public sealed class GillaQuestLobbyMenu : MonoBehaviour
         EnsureEventSystem();
 
         var panel = MakeUIObject("Panel", canvasObject.transform, new Vector2(900, 900), Vector2.zero);
-        panel.GetComponent<Image>().color = new Color(0.035f, 0.045f, 0.05f, 0.96f);
+        panel.GetComponent<Image>().color = new Color(0.008f, 0.012f, 0.014f, 1f);
 
         MakeText("GILLA LOBBY", panel.transform, new Vector2(820, 72), new Vector2(0, 250),
             42, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
@@ -163,14 +164,14 @@ public sealed class GillaQuestLobbyMenu : MonoBehaviour
         text.fontStyle = style;
         text.alignment = alignment;
         text.color = color;
-        text.raycastTarget = true;
+        text.raycastTarget = false;
         return text;
     }
 
     private static void MakeButton(string label, Transform parent, Vector2 size, Vector2 position, UnityEngine.Events.UnityAction action)
     {
         var go = MakeUIObject(label + " Button", parent, size, position);
-        go.GetComponent<Image>().color = new Color(0.22f, 0.31f, 0.30f, 1f);
+        go.GetComponent<Image>().color = new Color(0.12f, 0.34f, 0.29f, 1f);
         var button = go.AddComponent<Button>();
         button.targetGraphic = go.GetComponent<Image>();
         button.onClick.AddListener(action);
@@ -190,6 +191,7 @@ public sealed class GillaQuestLobbyMenu : MonoBehaviour
     private void SetVisible(bool value)
     {
         visible = value;
+        GillaPSXRetroRendererFeature.UIOverrideActive = value;
         if (canvas != null) canvas.gameObject.SetActive(value);
         if (value && codeInput != null)
         {
@@ -281,8 +283,8 @@ public sealed class GillaQuestLobbyMenu : MonoBehaviour
             var pointerObject = new GameObject("Gilla Lobby Controller Pointer");
             pointerLine = pointerObject.AddComponent<LineRenderer>();
             pointerLine.positionCount = 2;
-            pointerLine.startWidth = 0.008f;
-            pointerLine.endWidth = 0.003f;
+            pointerLine.startWidth = 0.012f;
+            pointerLine.endWidth = 0.006f;
             pointerLine.material = new Material(Shader.Find("Sprites/Default"));
             pointerLine.startColor = new Color(0.3f, 1f, 0.75f, 0.95f);
             pointerLine.endColor = new Color(0.3f, 1f, 0.75f, 0.25f);
@@ -291,7 +293,12 @@ public sealed class GillaQuestLobbyMenu : MonoBehaviour
         pointerLine.enabled = true;
         {
             pointerLine.SetPosition(0, start);
-            pointerLine.SetPosition(1, start + direction * 4f);
+            Vector3 pointerEnd = start + direction * 4f;
+            Plane menuPlane = new Plane(canvas.transform.forward, canvas.transform.position);
+            float menuDistance;
+            if (menuPlane.Raycast(new Ray(start, direction), out menuDistance) && menuDistance >= 0f && menuDistance <= 4f)
+                pointerEnd = start + direction * menuDistance;
+            pointerLine.SetPosition(1, pointerEnd);
         }
     }
 
