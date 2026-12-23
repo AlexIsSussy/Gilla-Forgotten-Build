@@ -871,7 +871,7 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
 
         // A visible flashlight beam makes the Mimic retreat through an open maze passage.
         Light flashlight = FindFlashlightOnMonster();
-        if (flashlight != null)
+        if (!speechHunt && flashlight != null)
         {
             fleeing = true;
             fleeUntil = Time.time + 4.5f;
@@ -893,7 +893,7 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
             return;
         }
 
-        if (fleeing)
+        if (fleeing && !speechHunt)
         {
             if (routeIndex < route.Count)
             {
@@ -926,16 +926,6 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
             distortionTimer = 4.2f;
         }
 
-        if (playerDistance * playerDistance < 18f)
-        {
-            isRunning = false;
-            footstepTimer = 0.15f;
-            if (toPlayer.sqrMagnitude > 0.01f)
-                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(toPlayer), Time.deltaTime * 3f);
-            AnimateMonster(Time.deltaTime);
-            return;
-        }
-
         if (speechHunt)
         {
             isRunning = true;
@@ -954,6 +944,16 @@ public sealed class GillaAnalogBroadcastMonster : MonoBehaviour
                 movementAudio.PlayOneShot(runStepClip, 1f);
                 footstepTimer = 0.28f;
             }
+            AnimateMonster(Time.deltaTime);
+            return;
+        }
+
+        if (playerDistance * playerDistance < 18f)
+        {
+            isRunning = false;
+            footstepTimer = 0.15f;
+            if (toPlayer.sqrMagnitude > 0.01f)
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(toPlayer), Time.deltaTime * 3f);
             AnimateMonster(Time.deltaTime);
             return;
         }
