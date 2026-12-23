@@ -16,8 +16,8 @@ namespace Gilla.Rendering
             [Range(8f, 64f)] public float colorLevels = 16f;
             [Range(0f, 1f)] public float ditherStrength = 0.3f;
             [Range(0f, 0.15f)] public float scanlineStrength = 0.045f;
-            [Range(0f, 0.02f)] public float affineWarpStrength = 0.0035f;
-            [Range(0f, 3f)] public float affineWarpSpeed = 0.65f;
+            [Range(0f, 0.04f)] public float affineWarpStrength = 0.009f;
+            [Range(0f, 3f)] public float affineWarpSpeed = 0.85f;
         }
 
         [SerializeField] private Settings settings = new Settings();
