@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Fusion;
+using UnityEngine.XR;
 
 /// <summary>
 /// Opt-in, short-burst cache for incoming Photon Voice playback.
@@ -180,8 +181,14 @@ public sealed class GillaMimicVoiceCapture : MonoBehaviour
 
 public sealed class GillaMimicVoiceCaptureManager : MonoBehaviour
 {
+    private NetworkApe localPlayer;
+    private TextMesh consentLabel;
+    private bool consentEnabled;
+    private bool lastTogglePressed;
+
     private void Update()
     {
+        UpdateConsentToggle();
         if (NetworkApe.All == null) return;
         for (int i = 0; i < NetworkApe.All.Count; i++)
         {
@@ -192,5 +199,55 @@ public sealed class GillaMimicVoiceCaptureManager : MonoBehaviour
             GillaMimicVoiceCapture capture = voice.gameObject.AddComponent<GillaMimicVoiceCapture>();
             capture.Initialize(player);
         }
+    }
+
+    private void UpdateConsentToggle()
+    {
+        NetworkApe current = NetworkApe.Local;
+        if (current != localPlayer)
+        {
+            localPlayer = current;
+            consentEnabled = localPlayer != null && localPlayer.MimicVoiceConsent;
+            if (consentLabel != null) Destroy(consentLabel.gameObject);
+            consentLabel = null;
+            if (localPlayer != null && localPlayer.head != null)
+            {
+                GameObject label = new GameObject("Mimic Voice Consent Status");
+                label.transform.SetParent(localPlayer.head, false);
+                label.transform.localPosition = new Vector3(0f, 0.48f, 0f);
+                consentLabel = label.AddComponent<TextMesh>();
+                consentLabel.anchor = TextAnchor.MiddleCenter;
+                consentLabel.alignment = TextAlignment.Center;
+                consentLabel.characterSize = 0.012f;
+                consentLabel.fontSize = 36;
+            }
+            RefreshConsentLabel();
+        }
+
+        InputDevice leftController = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
+        bool pressed = false;
+        if (leftController.isValid)
+            leftController.TryGetFeatureValue(CommonUsages.primary2DAxisClick, out pressed);
+
+        if (pressed && !lastTogglePressed && localPlayer != null)
+        {
+            consentEnabled = !consentEnabled;
+            GillaMimicVoiceCapture.SetLocalConsent(consentEnabled);
+            RefreshConsentLabel();
+            Debug.Log("[Gilla Mimic] Voice clip consent " + (consentEnabled ? "enabled" : "disabled") +
+                ". Press the left thumbstick to change this.");
+        }
+        lastTogglePressed = pressed;
+
+        if (consentLabel != null && Camera.main != null)
+            consentLabel.transform.LookAt(Camera.main.transform);
+    }
+
+    private void RefreshConsentLabel()
+    {
+        if (consentLabel == null) return;
+        consentLabel.text = consentEnabled ? "VOICE CLIPS: ON\nLEFT STICK TO TURN OFF" :
+            "VOICE CLIPS: OFF\nLEFT STICK TO TURN ON";
+        consentLabel.color = consentEnabled ? Color.green : Color.gray;
     }
 }
