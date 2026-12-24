@@ -112,7 +112,44 @@ public sealed class GillaIndoorMazeRuntime : MonoBehaviour
         }
 
         BuildMaze(player.transform);
+        StartCoroutine(BoostPlayerFlashlights(player.transform));
         Debug.Log("[Gilla Maze] Original map hidden; generated textured concrete maze created.");
+    }
+
+    private IEnumerator BoostPlayerFlashlights(Transform playerTransform)
+    {
+        // Some Gilla flashlight objects are created after the scene loads, so
+        // keep applying the stronger settings while the local player is present.
+        while (playerTransform != null)
+        {
+            NetworkApe local = NetworkApe.Local;
+            Light[] lights = FindObjectsOfType<Light>(true);
+            foreach (Light lightSource in lights)
+            {
+                if (lightSource == null || lightSource.type != LightType.Spot) continue;
+
+                bool belongsToLocalPlayer = lightSource.transform.IsChildOf(playerTransform);
+                if (local != null)
+                {
+                    if (local.head != null && lightSource.transform.IsChildOf(local.head))
+                        belongsToLocalPlayer = true;
+                    if (local.leftHand != null && lightSource.transform.IsChildOf(local.leftHand))
+                        belongsToLocalPlayer = true;
+                    if (local.rightHand != null && lightSource.transform.IsChildOf(local.rightHand))
+                        belongsToLocalPlayer = true;
+                }
+                if (!belongsToLocalPlayer) continue;
+
+                lightSource.enabled = true;
+                lightSource.intensity = Mathf.Max(lightSource.intensity, 3.5f);
+                lightSource.range = Mathf.Max(lightSource.range, 32f);
+                lightSource.spotAngle = Mathf.Max(lightSource.spotAngle, 70f);
+                lightSource.innerSpotAngle = Mathf.Max(lightSource.innerSpotAngle, 32f);
+                lightSource.shadows = LightShadows.None;
+            }
+
+            yield return new WaitForSeconds(0.75f);
+        }
     }
 
     private static void BuildMaze(Transform playerTransform)
