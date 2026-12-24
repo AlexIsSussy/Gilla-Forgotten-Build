@@ -16,6 +16,7 @@ public sealed class GillaMazeTagProgress : MonoBehaviour
     private Collider exitBarrier;
     private Renderer exitVisual;
     private TextMesh counterText;
+    private Transform counterAnchor;
     private Vector3 completionRoomCenter;
     private Vector3 exitApproach;
     private int tags;
@@ -50,6 +51,7 @@ public sealed class GillaMazeTagProgress : MonoBehaviour
             GillaTeleport.To(completionRoomCenter + Vector3.up * 1.45f, Vector3.forward);
             playerRoot.position = completionRoomCenter + Vector3.up * 1.45f;
         }
+        EnsureCounterAnchor();
         RefreshCounter();
     }
 
@@ -173,20 +175,62 @@ public sealed class GillaMazeTagProgress : MonoBehaviour
 
     private void CreateCounter()
     {
-        Transform anchor = playerRoot;
-        Camera[] cameras = playerRoot.GetComponentsInChildren<Camera>(true);
-        if (cameras.Length > 0) anchor = cameras[0].transform;
+        EnsureCounterAnchor();
         var counter = new GameObject("Maze Tag Counter");
-        counter.transform.SetParent(anchor, false);
-        // Small bilingual HUD counter in the upper-left corner of the headset view.
-        counter.transform.localPosition = new Vector3(-0.31f, 0.22f, 0.72f);
         counterText = counter.AddComponent<TextMesh>();
-        counterText.anchor = TextAnchor.MiddleCenter;
+        counterText.anchor = TextAnchor.UpperLeft;
         counterText.alignment = TextAlignment.Left;
-        counterText.characterSize = 0.022f;
-        counterText.fontSize = 64;
-        counterText.color = new Color(0.88f, 0.9f, 0.82f);
+        counterText.characterSize = 0.04f;
+        counterText.fontSize = 96;
+        counterText.color = new Color(0.95f, 0.96f, 0.88f);
         counterText.richText = false;
+        counterText.text = "МЕТКИ / TAGS: " + tags + "/" + TagsRequired;
+        counterText.GetComponent<Renderer>().sortingOrder = 100;
+        if (counterAnchor != null)
+            AttachCounterToView(counterAnchor);
+    }
+
+    private void EnsureCounterAnchor()
+    {
+        Camera viewCamera = Camera.main;
+        if (viewCamera == null)
+        {
+            Camera[] cameras = FindObjectsOfType<Camera>();
+            for (int i = 0; i < cameras.Length; i++)
+            {
+                if (cameras[i] != null && cameras[i].isActiveAndEnabled)
+                {
+                    viewCamera = cameras[i];
+                    break;
+                }
+            }
+        }
+
+        Transform desiredAnchor = viewCamera != null ? viewCamera.transform : null;
+        if (desiredAnchor == null)
+        {
+            NetworkApe local = NetworkApe.Local;
+            if (local != null && local.head != null)
+                desiredAnchor = local.head;
+        }
+        if (desiredAnchor == null)
+            desiredAnchor = playerRoot;
+
+        if (desiredAnchor != null && desiredAnchor != counterAnchor)
+        {
+            counterAnchor = desiredAnchor;
+            if (counterText != null)
+                AttachCounterToView(counterAnchor);
+        }
+    }
+
+    private void AttachCounterToView(Transform anchor)
+    {
+        counterText.transform.SetParent(anchor, false);
+        // Fixed in headset view, comfortably inside the left side of the display.
+        counterText.transform.localPosition = new Vector3(-0.62f, 0.42f, 1.25f);
+        counterText.transform.localRotation = Quaternion.identity;
+        counterText.transform.localScale = Vector3.one;
     }
 
     private void RefreshCounter()
